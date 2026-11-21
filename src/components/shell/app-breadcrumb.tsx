@@ -11,10 +11,21 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
-import { buildBreadcrumbs } from '@/lib/navigation';
+import type { ShellData } from '@/lib/api/server';
+import { buildBreadcrumbs, getNavContext } from '@/lib/navigation';
 
-export function AppBreadcrumb() {
-  const crumbs = buildBreadcrumbs(usePathname());
+/** Reads the URL; render inside <Suspense>. `shell` supplies real names when loaded. */
+export function AppBreadcrumb({ shell }: { shell: ShellData | null }) {
+  const pathname = usePathname();
+  const context = getNavContext(pathname);
+  const eventName =
+    context.level === 'event'
+      ? shell?.events.find((event) => event.id === context.eventId)?.name
+      : undefined;
+  const crumbs = buildBreadcrumbs(pathname, {
+    organisation: shell?.organisationName,
+    eventName,
+  });
 
   return (
     <Breadcrumb>

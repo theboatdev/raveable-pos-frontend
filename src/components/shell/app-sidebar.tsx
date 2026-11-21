@@ -22,6 +22,7 @@ import { usePathname } from 'next/navigation';
 import { Suspense } from 'react';
 import { EventSwitcher } from '@/components/shell/event-switcher';
 import { Skeleton } from '@/components/ui/skeleton';
+import type { ShellData } from '@/lib/api/server';
 import {
   Sidebar,
   SidebarContent,
@@ -92,7 +93,7 @@ function NavMenu<K extends string>({
 }
 
 /** Reads the URL, so it renders inside <Suspense> (cacheComponents prerenders the rest). */
-function SidebarNav() {
+function SidebarNav({ shell }: { shell: ShellData | null }) {
   const pathname = usePathname();
   const context = getNavContext(pathname);
 
@@ -100,7 +101,7 @@ function SidebarNav() {
     return (
       <>
         <SidebarGroup>
-          <EventSwitcher eventId={context.eventId} />
+          <EventSwitcher eventId={context.eventId} events={shell?.events ?? null} />
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton asChild tooltip="All events">
@@ -154,9 +155,10 @@ function SidebarNavSkeleton() {
 
 /**
  * One sidebar, two menus: the organisation menu everywhere, the event menu
- * (with event switcher) inside /events/[eventId]/*.
+ * (with event switcher) inside /events/[eventId]/*. `shell` is null while it loads
+ * or when the API is unreachable.
  */
-export function AppSidebar() {
+export function AppSidebar({ shell }: { shell: ShellData | null }) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -168,7 +170,7 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <Suspense fallback={<SidebarNavSkeleton />}>
-          <SidebarNav />
+          <SidebarNav shell={shell} />
         </Suspense>
       </SidebarContent>
       <SidebarFooter>

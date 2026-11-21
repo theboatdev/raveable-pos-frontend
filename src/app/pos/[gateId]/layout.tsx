@@ -1,8 +1,8 @@
-import { UserButton } from '@clerk/nextjs';
 import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
-import { ConnectionStatus } from '@/components/pos/connection-status';
-import { GateLabel } from '@/components/pos/gate-label';
+import { PosProvider } from '@/components/pos/pos-provider';
+import { RegisterServiceWorker } from '@/components/pos/register-service-worker';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export const metadata: Metadata = { title: 'Gate POS' };
 
@@ -14,26 +14,26 @@ export const viewport: Viewport = {
 };
 
 /**
- * Gate POS shell: full screen, no organiser navigation. Access needs a signed-in
- * cashier AND a device paired to this gate; the URL alone grants nothing
- * (backend docs/05-auth-and-tenancy.md). Becomes an installable offline PWA in Milestone 4.
+ * Gate POS shell: full screen, no organiser navigation. Selling needs a signed-in person
+ * attached to this gate's POS by an Owner; the URL alone grants nothing, and there is no
+ * device pairing (backend ADR-0012). The till runs in the browser from cached data, so
+ * it keeps selling offline (frontend docs/07-offline-sync.md).
  */
 export default function PosLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background select-none">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b px-4">
-        <div className="flex items-center gap-3">
-          <span className="font-semibold">Raveable POS</span>
-          <Suspense>
-            <GateLabel />
-          </Suspense>
-        </div>
-        <div className="flex items-center gap-3">
-          <ConnectionStatus />
-          <UserButton />
-        </div>
-      </header>
-      <main className="flex min-h-0 flex-1">{children}</main>
+      <Suspense
+        fallback={
+          <header className="flex h-14 shrink-0 items-center gap-3 border-b px-4">
+            <span className="font-semibold">Raveable POS</span>
+            <Skeleton className="h-4 w-32" />
+          </header>
+        }
+      >
+        {/* The header with its tabs is part of the page (components/pos/pos-app). */}
+        <PosProvider>{children}</PosProvider>
+      </Suspense>
+      <RegisterServiceWorker />
     </div>
   );
 }

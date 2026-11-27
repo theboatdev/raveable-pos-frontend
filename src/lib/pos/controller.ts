@@ -209,10 +209,11 @@ export function saleFromOrder(order: PosApiOrder): PosSale {
       ref: order.ref,
       soldAt: order.soldAt,
       currency: order.currency,
-      lines: order.lines.map(({ name, quantity, unitPriceMinor }) => ({
+      lines: order.lines.map(({ name, quantity, unitPriceMinor, ticketTypeId }) => ({
         name,
         quantity,
         unitPriceMinor,
+        ticketTypeId,
       })),
       subtotalMinor: order.subtotalMinor,
       discount: order.discount
@@ -232,7 +233,10 @@ export function saleFromOrder(order: PosApiOrder): PosSale {
       tickets: order.tickets.map((ticket) => ({
         code: ticket.code,
         name: names.get(ticket.ticketTypeId) ?? 'Ticket',
+        ticketTypeId: ticket.ticketTypeId,
+        status: ticket.status,
       })),
+      refundedMinor: order.refundedMinor ?? 0,
       pendingSync: false,
     },
   };
@@ -1006,6 +1010,58 @@ export class PosController {
       if (!(error instanceof PosApiError)) throw error;
       if (error.transient) {
         return { ok: false, code: error.code, message: 'Voids and refunds need a connection.' };
+      }
+      return {
+        ok: false,
+        code: error.code,
+        message: error.message,
+        attemptsLeft: error.attemptsLeft,
+      };
+    }
+  }
+
+  /**
+   * Refunds some of a sale's tickets (PARTIAL_REFUNDS.md): same people and PIN as a void
+   * or refund, applied at once. Needs a connection. Returns what to hand back.
+   */
+  async refundTickets(
+    sale: PosSale,
+    input: { ticketCodes: string[]; reason: string; pin: string },
+  ): Promise<
+    | { ok: true; amountMinor: number; final: boolean }
+    | { ok: false; code: string; message: string; attemptsLeft?: number }
+  > {
+    if (!sale.orderId) {
+      return { ok: false, code: 'NOT_SYNCED', message: 'This sale has not synced yet.' };
+    }
+    try {
+      const { order, refund } = await this.call<{
+        order: PosApiOrder;
+        refund: { amountMinor: number };
+      }>('POST', `${this.base}/orders/${encodeURIComponent(sale.orderId)}/refunds`, input);
+      const local = await idb.get<RecentSale>('recent', sale.clientOrderId);
+      if (local) {
+        const updated = saleFromOrder(order);
+        await idb.put('recent', {
+          ...local,
+          status: order.status,
+          reversal: order.reversal?.status ?? null,
+          reversalType: order.reversal?.type,
+          receipt: {
+            ...local.receipt,
+            tickets: updated.receipt.tickets,
+            refundedMinor: updated.receipt.refundedMinor,
+          },
+        });
+      }
+      await this.reloadLocal();
+      // Stock, bands and the drawer's expected cash change at once.
+      await this.refresh();
+      return { ok: true, amountMinor: refund.amountMinor, final: order.status === 'refunded' };
+    } catch (error) {
+      if (!(error instanceof PosApiError)) throw error;
+      if (error.transient) {
+        return { ok: false, code: error.code, message: 'Refunds need a connection.' };
       }
       return {
         ok: false,

@@ -33,6 +33,7 @@ function SaleStatus({ sale }: { sale: PosSale }) {
       </Badge>
     );
   }
+  if (sale.receipt.refundedMinor) return <Badge variant="outline">Partly refunded</Badge>;
   return <Badge variant="secondary">Paid</Badge>;
 }
 
@@ -202,7 +203,10 @@ export function OrdersTab() {
                 </span>
                 <span className="text-sm">{PAYMENT_LABEL[sale.receipt.payment.method]}</span>
                 <span className="text-right font-semibold tabular-nums">
-                  {formatMoney(sale.receipt.totalMinor, sale.receipt.currency)}
+                  {formatMoney(
+                    sale.receipt.totalMinor - (sale.receipt.refundedMinor ?? 0),
+                    sale.receipt.currency,
+                  )}
                 </span>
                 <span>
                   <SaleStatus sale={sale} />

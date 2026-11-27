@@ -186,7 +186,9 @@ async function Sales({
                   {money(row.transferMinor ?? 0)}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
-                  {row.reversedCount ? `${row.reversedCount} · ${money(row.reversedMinor)}` : '—'}
+                  {row.reversedMinor
+                    ? `${row.reversedCount}${row.partialRefundCount ? ` + ${row.partialRefundCount} partly` : ''} · ${money(row.reversedMinor)}`
+                    : '—'}
                 </TableCell>
               </TableRow>
             ))}
@@ -218,7 +220,11 @@ async function Sales({
                 {money(report.totals.transferMinor ?? 0)}
               </TableCell>
               <TableCell className="text-right tabular-nums">
-                {report.totals.reversedCount} · {money(report.totals.reversedMinor)}
+                {report.totals.reversedCount}
+                {report.totals.partialRefundCount
+                  ? ` + ${report.totals.partialRefundCount} partly`
+                  : ''}{' '}
+                · {money(report.totals.reversedMinor)}
               </TableCell>
             </TableRow>
           </TableFooter>

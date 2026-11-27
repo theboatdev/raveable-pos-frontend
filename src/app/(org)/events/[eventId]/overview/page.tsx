@@ -49,8 +49,12 @@ async function Overview({ params }: { params: Promise<{ eventId: string }> }) {
   const names = Object.fromEntries(members.map((m) => [m.userId, m.name]));
   const money = (minor: number) => formatMoney(minor, currency);
   const { totals } = data;
+  const partly = totals.reversed.partiallyRefunded;
+  // Whole orders voided or refunded, plus what partial refunds handed back.
   const reversedAmount =
-    (totals.reversed.voided?.amountMinor ?? 0) + (totals.reversed.refunded?.amountMinor ?? 0);
+    (totals.reversed.voided?.amountMinor ?? 0) +
+    (totals.reversed.refunded?.amountMinor ?? 0) +
+    (partly?.amountMinor ?? 0);
 
   return (
     <div className="flex flex-col gap-6">
@@ -74,7 +78,7 @@ async function Overview({ params }: { params: Promise<{ eventId: string }> }) {
         <Stat
           label="Voided or refunded"
           value={money(reversedAmount)}
-          detail={`${(totals.reversed.voided?.orderCount ?? 0) + (totals.reversed.refunded?.orderCount ?? 0)} orders`}
+          detail={`${(totals.reversed.voided?.orderCount ?? 0) + (totals.reversed.refunded?.orderCount ?? 0)} orders${partly ? ` · ${partly.orderCount} partly refunded` : ''}`}
         />
         <Stat
           label="Needs attention"

@@ -184,6 +184,8 @@ export interface Order {
     unitPriceMinor: number;
     quantity: number;
     totalMinor: number;
+    /** Tickets of this line handed back by partial refunds. */
+    refundedQuantity?: number;
   }[];
   subtotalMinor: number;
   discount: { name: string; type: 'percent' | 'fixed'; value: number; amountMinor: number } | null;
@@ -211,6 +213,26 @@ export interface Order {
     decidedAt: string | null;
   } | null;
   tickets: { code: string; ticketTypeId: string; status: 'valid' | 'void' }[];
+  /** Partial refunds, oldest first (PARTIAL_REFUNDS.md). */
+  refunds: OrderRefund[];
+  /** What the refunds handed back, and how many tickets. */
+  refundedMinor: number;
+  refundedTickets: number;
+}
+
+export interface OrderRefund {
+  id: string;
+  ticketCodes: string[];
+  lines: { ticketTypeId: string; name: string; quantity: number; grossMinor: number }[];
+  ticketCount: number;
+  subtotalMinor: number;
+  discountMinor: number;
+  taxMinor: number;
+  amountMinor: number;
+  method: Order['payment']['method'];
+  reason: string;
+  refundedBy: string;
+  refundedAt: string;
 }
 
 export type Segment = 'repeat' | 'one_time' | 'consented' | 'not_consented';
@@ -244,6 +266,8 @@ export interface CustomerPurchase {
   soldAt: string;
   status: OrderStatus;
   totalMinor: number;
+  /** Handed back by partial refunds; `tickets` counts those still valid. */
+  refundedMinor?: number;
   currency: string;
   tickets: number;
 }
@@ -314,7 +338,12 @@ export interface EventOverview {
     offlineCount: number;
     oversoldCount: number;
     ticketsSold: number;
-    reversed: Partial<Record<'voided' | 'refunded', { orderCount: number; amountMinor: number }>>;
+    reversed: Partial<
+      Record<
+        'voided' | 'refunded' | 'partiallyRefunded',
+        { orderCount: number; amountMinor: number }
+      >
+    >;
     pendingReversals: number;
   };
   byTicketType: {
@@ -380,7 +409,10 @@ export interface SalesRow {
   cardMinor: number;
   transferMinor: number;
   reversedCount: number;
+  /** Whole orders voided or refunded, plus what partial refunds handed back. */
   reversedMinor: number;
+  /** Orders still completed with some tickets refunded. */
+  partialRefundCount: number;
 }
 
 export interface SalesReport {

@@ -8,7 +8,9 @@ export interface ShiftSummary {
   bankTransfer: { orderCount: number; totalMinor: number };
   discountMinor: number;
   offlineCount: number;
-  reversed: Partial<Record<'voided' | 'refunded', { orderCount: number; amountMinor: number }>>;
+  reversed: Partial<
+    Record<'voided' | 'refunded' | 'partiallyRefunded', { orderCount: number; amountMinor: number }>
+  >;
   /** Cash sales voided or refunded: that cash is not in the drawer. */
   cashReversedMinor: number;
   pendingReversals: number;
@@ -163,7 +165,7 @@ export interface Receipt {
   ref: string;
   soldAt: string;
   currency: string;
-  lines: { name: string; quantity: number; unitPriceMinor: number }[];
+  lines: { name: string; quantity: number; unitPriceMinor: number; ticketTypeId?: string }[];
   subtotalMinor: number;
   discount: { name: string; amountMinor: number } | null;
   tax: { name: string; ratePercent: number; inclusive: boolean; amountMinor: number };
@@ -171,7 +173,10 @@ export interface Receipt {
   payment:
     | { method: 'cash'; tenderedMinor: number; changeMinor: number }
     | { method: 'card' | 'bank_transfer'; reference: string };
-  tickets: { code: string; name: string }[];
+  /** `ticketTypeId` and `status` come with sales the API listed (not offline receipts). */
+  tickets: { code: string; name: string; ticketTypeId?: string; status?: 'valid' | 'void' }[];
+  /** Handed back by partial refunds, when the API listed it (PARTIAL_REFUNDS.md). */
+  refundedMinor?: number;
   /** Saved on the device, not yet confirmed by the API. */
   pendingSync: boolean;
 }
@@ -262,5 +267,7 @@ export interface PosApiOrder {
     reason: string;
   } | null;
   customer: { name: string | null; phone: string | null } | null;
-  tickets: { code: string; ticketTypeId: string }[];
+  tickets: { code: string; ticketTypeId: string; status: 'valid' | 'void' }[];
+  refundedMinor?: number;
+  refundedTickets?: number;
 }

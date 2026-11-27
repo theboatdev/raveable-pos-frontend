@@ -558,6 +558,15 @@ function CashUp({
           {summary.reversed.refunded?.orderCount ?? 0} ·{' '}
           {money(summary.reversed.refunded?.amountMinor ?? 0)}
         </dd>
+        {summary.reversed.partiallyRefunded ? (
+          <>
+            <dt className="text-muted-foreground">Partly refunded</dt>
+            <dd className="text-right tabular-nums">
+              {summary.reversed.partiallyRefunded.orderCount} ·{' '}
+              {money(summary.reversed.partiallyRefunded.amountMinor)}
+            </dd>
+          </>
+        ) : null}
         <dt className="text-muted-foreground">Sold offline</dt>
         <dd className="text-right tabular-nums">{summary.offlineCount}</dd>
       </dl>

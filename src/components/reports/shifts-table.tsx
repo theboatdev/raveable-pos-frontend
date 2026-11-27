@@ -128,6 +128,7 @@ export function ShiftsTable({
               <span className="block text-xs text-muted-foreground">
                 card {money(shift.cardSalesMinor)}
                 {shift.transferSalesMinor ? ` · transfer ${money(shift.transferSalesMinor)}` : ''}
+                {shift.cashExpensesMinor ? ` · paid out ${money(shift.cashExpensesMinor)}` : ''}
               </span>
             </TableCell>
             <TableCell className="text-right tabular-nums">
@@ -337,6 +338,8 @@ function ReviewForm({
         </dd>
         <dt className="text-muted-foreground">Cash sales</dt>
         <dd className="text-right tabular-nums">{money(shift.cashSalesMinor)}</dd>
+        <dt className="text-muted-foreground">Cash paid out (expenses)</dt>
+        <dd className="text-right tabular-nums">−{money(shift.cashExpensesMinor ?? 0)}</dd>
         <dt className="text-muted-foreground">Card (not in the tray)</dt>
         <dd className="text-right tabular-nums">{money(shift.cardSalesMinor)}</dd>
         <dt className="text-muted-foreground">Bank transfer (not in the tray)</dt>

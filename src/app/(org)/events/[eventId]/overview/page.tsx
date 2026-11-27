@@ -64,7 +64,7 @@ async function Overview({ params }: { params: Promise<{ eventId: string }> }) {
         {formatDateRange(data.event.startsAt, data.event.endsAt, timezone)}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Stat
           label="Tickets sold"
           value={`${totals.ticketsSold.toLocaleString()} / ${data.event.capacity.toLocaleString()}`}
@@ -74,6 +74,11 @@ async function Overview({ params }: { params: Promise<{ eventId: string }> }) {
           label="Revenue"
           value={money(totals.revenueMinor)}
           detail={`${totals.orderCount} orders`}
+        />
+        <Stat
+          label="Expenses"
+          value={money(totals.expensesMinor ?? 0)}
+          detail={`Net after expenses ${money(totals.netAfterExpensesMinor ?? totals.revenueMinor)}`}
         />
         <Stat
           label="Voided or refunded"

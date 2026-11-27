@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ExpensesTab } from './expenses-tab';
 import { OrdersTab } from './orders-tab';
 import { PosHeader, type PosTab } from './pos-header';
 import { usePos } from './pos-provider';
@@ -72,6 +73,8 @@ export function PosApp() {
             />
           ) : tab === 'orders' ? (
             <OrdersTab />
+          ) : tab === 'expenses' ? (
+            <ExpensesTab />
           ) : tab === 'close' ? (
             <EndShift onSell={() => setTab('sell')} onCounted={setReport} />
           ) : state.shift ? (

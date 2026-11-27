@@ -14,6 +14,7 @@ import {
   Ticket,
   UserCog,
   Users,
+  HandCoins,
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
@@ -60,6 +61,7 @@ const EVENT_ICONS: Record<EventNavKey, LucideIcon> = {
   gates: DoorOpen,
   orders: Receipt,
   shifts: Wallet,
+  expenses: HandCoins,
   attendees: Contact,
   settings: Settings,
 };

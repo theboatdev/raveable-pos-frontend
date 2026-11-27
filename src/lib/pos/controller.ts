@@ -9,12 +9,18 @@ import type {
   OutboxEntry,
   PosApiOrder,
   PosCustomer,
+  PosExpenses,
   PosSale,
   PosSession,
   Receipt,
   RecentSale,
 } from './types';
 import { isSale } from './types';
+import type { Expense, ExpenseCategory } from '@/lib/api/types';
+
+export type ExpenseResult =
+  | { ok: true; expense: Expense }
+  | { ok: false; code: string; message: string; attemptsLeft?: number };
 
 /**
  * The gate POS engine: the cached session, the gate's cash drawer, selling online or
@@ -795,6 +801,8 @@ export class PosController {
       cashSalesMinor: shift.cashSalesMinor,
       cardSalesMinor: shift.cardSalesMinor,
       transferSalesMinor: shift.transferSalesMinor ?? 0,
+      cashExpensesMinor: shift.cashExpensesMinor ?? 0,
+      expenseCount: shift.expenseCount ?? 0,
       orderCount: shift.orderCount,
       ticketCount: shift.ticketCount,
       summary: shift.summary,
@@ -932,6 +940,75 @@ export class PosController {
         message: error.transient
           ? 'Showing this device’s sales only: the full list needs a connection.'
           : error.message,
+      };
+    }
+  }
+
+  // ── Expenses (EXPENSES.md) ────────────────────────────────────────────────
+
+  /**
+   * The gate's expenses (this drawer's, or all), and who can approve one here. Needs a
+   * connection.
+   */
+  async fetchExpenses(
+    scope: 'drawer' | 'all',
+  ): Promise<({ ok: true } & PosExpenses) | { ok: false; message: string }> {
+    const shiftId = this.state.shift?.id ?? this.state.ended?.id;
+    try {
+      const query = scope === 'drawer' && shiftId ? `?shiftId=${shiftId}` : '';
+      const result = await this.call<PosExpenses>('GET', `${this.base}/expenses${query}`);
+      this.set({ people: { ...this.state.people, ...result.people } });
+      return { ok: true, ...result };
+    } catch (error) {
+      if (!(error instanceof PosApiError)) throw error;
+      return {
+        ok: false,
+        message: error.transient ? 'Expenses need a connection.' : error.message,
+      };
+    }
+  }
+
+  /**
+   * Pays cash out of the signed-in person's open drawer, confirmed by a manager's PIN.
+   * Online only; the drawer's expected cash drops at once. `clientExpenseId` makes a
+   * repeated tap save it once.
+   */
+  async recordExpense(input: {
+    clientExpenseId: string;
+    amountMinor: number;
+    category: ExpenseCategory;
+    paidTo: string;
+    note: string;
+    approverId: string;
+    pin: string;
+  }): Promise<ExpenseResult> {
+    return this.expenseCall(`${this.base}/expenses`, input);
+  }
+
+  /** Voids an expense entered by mistake, with a manager's PIN: the drawer expects it again. */
+  async voidExpense(
+    expense: Expense,
+    input: { reason: string; approverId: string; pin: string },
+  ): Promise<ExpenseResult> {
+    return this.expenseCall(`${this.base}/expenses/${encodeURIComponent(expense.id)}/void`, input);
+  }
+
+  private async expenseCall(path: string, body: unknown): Promise<ExpenseResult> {
+    try {
+      const { expense } = await this.call<{ expense: Expense }>('POST', path, body);
+      // The drawer's expected cash changed.
+      await this.refresh();
+      return { ok: true, expense };
+    } catch (error) {
+      if (!(error instanceof PosApiError)) throw error;
+      if (error.transient) {
+        return { ok: false, code: error.code, message: 'Expenses need a connection.' };
+      }
+      return {
+        ok: false,
+        code: error.code,
+        message: error.message,
+        attemptsLeft: error.attemptsLeft,
       };
     }
   }

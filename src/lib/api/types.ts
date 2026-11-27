@@ -303,6 +303,9 @@ export interface Shift {
   cashSalesMinor: number;
   cardSalesMinor: number;
   transferSalesMinor: number;
+  /** Cash paid out of the drawer as expenses; already taken off expected cash. */
+  cashExpensesMinor: number;
+  expenseCount: number;
   expectedCashMinor: number;
   countedCashMinor: number | null;
   varianceMinor: number | null;
@@ -345,7 +348,11 @@ export interface EventOverview {
       >
     >;
     pendingReversals: number;
+    /** Expenses paid out of drawers, kept apart from revenue, and revenue less them. */
+    expensesMinor: number;
+    netAfterExpensesMinor: number;
   };
+  expenses: ExpenseTotals;
   byTicketType: {
     ticketTypeId: string;
     name: string;
@@ -413,6 +420,10 @@ export interface SalesRow {
   reversedMinor: number;
   /** Orders still completed with some tickets refunded. */
   partialRefundCount: number;
+  /** Expenses paid that day (beside sales, not in them), and revenue less them. */
+  expenseCount: number;
+  expensesMinor: number;
+  netAfterExpensesMinor: number;
 }
 
 export interface SalesReport {
@@ -434,4 +445,36 @@ export interface AuditEntry {
   actorRole: string;
   details: Record<string, unknown>;
   requestId: string | null;
+}
+
+/** Cash paid out of a drawer at the till (EXPENSES.md in the folder that holds the apps). */
+export type ExpenseCategory =
+  'supplies' | 'transport' | 'staff' | 'food_drink' | 'repairs' | 'other';
+
+export interface Expense {
+  id: string;
+  clientExpenseId: string;
+  eventId: string;
+  gateId: string;
+  gateName: string;
+  /** The drawer the cash came out of. */
+  shiftId: string;
+  amountMinor: number;
+  currency: string;
+  category: ExpenseCategory;
+  paidTo: string;
+  note: string | null;
+  /** Whose drawer paid it, and the manager whose PIN confirmed it. */
+  recordedBy: string;
+  approvedBy: string;
+  spentAt: string;
+  status: 'recorded' | 'voided';
+  void: { by: string; at: string; reason: string } | null;
+}
+
+/** Counted (not voided) expenses, in all and by category. */
+export interface ExpenseTotals {
+  count: number;
+  amountMinor: number;
+  byCategory: { category: ExpenseCategory; count: number; amountMinor: number }[];
 }

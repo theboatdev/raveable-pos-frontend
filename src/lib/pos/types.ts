@@ -6,6 +6,8 @@ export interface ShiftSummary {
   cash: { orderCount: number; totalMinor: number };
   card: { orderCount: number; totalMinor: number };
   bankTransfer: { orderCount: number; totalMinor: number };
+  /** Cash paid out of this drawer as expenses (EXPENSES.md). */
+  expenses?: { count: number; amountMinor: number };
   discountMinor: number;
   offlineCount: number;
   reversed: Partial<
@@ -38,6 +40,9 @@ export interface DrawerShift {
   cashSalesMinor: number;
   cardSalesMinor: number;
   transferSalesMinor: number;
+  /** Cash paid out as expenses, already taken off expected cash. */
+  cashExpensesMinor?: number;
+  expenseCount?: number;
   expectedCashMinor: number;
   bandsIssued: number;
   bandsUsed: number;
@@ -130,6 +135,9 @@ export interface CashUpSummary {
   cashSalesMinor: number;
   cardSalesMinor: number;
   transferSalesMinor: number;
+  /** Cash paid out as expenses, already taken off expected cash. */
+  cashExpensesMinor?: number;
+  expenseCount?: number;
   orderCount: number;
   ticketCount: number;
   summary: ShiftSummary;
@@ -270,4 +278,12 @@ export interface PosApiOrder {
   tickets: { code: string; ticketTypeId: string; status: 'valid' | 'void' }[];
   refundedMinor?: number;
   refundedTickets?: number;
+}
+
+/** GET /v1/pos/gates/:gateId/expenses: the gate's expenses and who can approve one. */
+export interface PosExpenses {
+  expenses: import('@/lib/api/types').Expense[];
+  people: Record<string, string>;
+  /** Owners and the event's Event Managers who have a PIN. */
+  approvers: { userId: string; name: string }[];
 }

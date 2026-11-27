@@ -36,10 +36,10 @@ async function Shifts({ params }: { params: Promise<{ eventId: string }> }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">
-        Expected cash = cash counted at opening + the drawer’s completed cash sales. A void or
-        refund approved later lowers it. Counts are blind: the expected cash shows only once the
-        tray is counted. A cashier cannot open another drawer at the gate until their last one is
-        counted.
+        Expected cash = cash counted at opening + the drawer’s completed cash sales − cash paid out
+        as expenses. A void, refund or expense recorded later lowers it. Counts are blind: the
+        expected cash shows only once the tray is counted. A cashier cannot open another drawer at
+        the gate until their last one is counted.
       </p>
       <ShiftsTable
         shifts={shifts}

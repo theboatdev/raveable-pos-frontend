@@ -314,6 +314,16 @@ export interface Shift {
   expectedBandsLeft: number;
   countedBandsLeft: number | null;
   bandsVariance: number | null;
+  /** Per ticket type: one band per ticket allocated, less sold, and the End shift count (BANDS.md). */
+  bands?: {
+    ticketTypeId: string;
+    name: string;
+    issued: number;
+    used: number;
+    expectedLeft: number;
+    counted: number | null;
+    variance: number | null;
+  }[];
   closeNote: string | null;
   review: { by: string; at: string; note: string | null } | null;
   eventName?: string;

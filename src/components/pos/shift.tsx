@@ -141,7 +141,7 @@ export function EndShift({
   onCounted: (report: CashUpSummary) => void;
 }) {
   const { state } = usePos();
-  if (state.shift) return <EndShiftForm />;
+  if (state.shift) return <EndShiftForm onCounted={onCounted} />;
   if (state.ended) return <ShiftEnded onCounted={onCounted} />;
   return (
     <div className="flex flex-1 items-center justify-center p-4">
@@ -162,86 +162,149 @@ export function EndShift({
 }
 
 /**
- * End shift: stops sales into your drawer at once, offline too. The last person with a
- * drawer open at the gate also counts the gate's wristbands, which stay at the gate.
+ * End shift, in one go (BANDS.md in the folder that holds the three apps):
+ * 1. count the wristbands left of each ticket type,
+ * 2. count the cash in the tray,
+ * then the drawer ends and is counted together, and the tray report shows. Both counts are
+ * blind: what was expected shows only on the report. Works offline (through the outbox).
  */
-function EndShiftForm() {
+function EndShiftForm({ onCounted }: { onCounted: (report: CashUpSummary) => void }) {
   const { controller, state } = usePos();
   const session = state.session!;
   const shift = state.shift!;
-  const { timezone } = session.organisation;
-  const [bands, setBands] = useState('');
+  const { currency, timezone } = session.organisation;
+  const types = session.ticketTypes;
+  const [step, setStep] = useState<'bands' | 'cash'>('bands');
+  const [bands, setBands] = useState<Record<string, string>>({});
+  const [cash, setCash] = useState('');
+  const [note, setNote] = useState('');
   const [pending, startTransition] = useTransition();
-  // Nobody else has a drawer open here, as far as this till last heard.
-  const last = (session.gateDrawersOpen ?? 1) <= 1;
-  const countedBands = /^\d+$/.test(bands.trim()) ? Number(bands.trim()) : null;
+  const whole = (value: string | undefined) =>
+    value !== undefined && /^\d+$/.test(value.trim()) ? Number(value.trim()) : null;
+  const allBandsCounted = types.every((type) => whole(bands[type.id]) !== null);
+  const counted = cash.trim() ? parseMoney(cash, currency) : null;
   const unsynced = state.outbox.filter(
     (e) => e.kind !== 'shift.end' && e.kind !== 'shift.close' && !e.error,
   ).length;
+
+  const finish = () =>
+    startTransition(async () => {
+      await controller.endShift(
+        types.map((type) => ({ ticketTypeId: type.id, counted: whole(bands[type.id])! })),
+      );
+      const report = await controller.countTray(counted!, note.trim());
+      if (report) onCounted(report);
+    });
 
   return (
     <div className="flex flex-1 items-center justify-center overflow-y-auto p-4">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle>End your shift · {session.gate.name}</CardTitle>
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            Step {step === 'bands' ? 1 : 2} of 2
+          </p>
+          <CardTitle>
+            {step === 'bands' ? 'Count the wristbands left' : 'Count your tray'} ·{' '}
+            {session.gate.name}
+          </CardTitle>
           <CardDescription>
             Drawer opened {timeOf(shift.openedAt, timezone)} · {shift.orderCount}{' '}
-            {shift.orderCount === 1 ? 'sale' : 'sales'} · {shift.ticketCount} tickets
+            {shift.orderCount === 1 ? 'sale' : 'sales'} · {shift.ticketCount} tickets.{' '}
+            {step === 'bands'
+              ? 'Count the unused bands of each ticket type at the gate.'
+              : 'Count all the cash in your tray, the float included. Card and bank transfer payments are not in it, and cash paid out as expenses has already left it.'}{' '}
+            What was expected shows on the report afterwards.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <ol className="flex flex-col gap-2 text-sm">
-            {[
-              'Finish the customer in front of you.',
-              'End your shift: your drawer stops taking sales at once.',
-              'Take your tray out. The next cashier can sign in here and put theirs in.',
-              'Your tray is counted next: here, or by a manager on their phone.',
-            ].map((step, index) => (
-              <li key={step} className="flex items-start gap-3">
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-                  {index + 1}
-                </span>
-                <span className="pt-0.5">{step}</span>
-              </li>
-            ))}
-          </ol>
-          {last ? (
-            <div className="flex flex-col gap-1.5 rounded-xl border p-4">
-              <Label htmlFor="gate-bands" className="text-sm font-semibold">
-                Wristbands left at {session.gate.name}
-              </Label>
-              <p className="text-sm text-muted-foreground">
-                Nobody else is selling here, so count the bands the gate has left.
+          {step === 'bands' ? (
+            <>
+              {types.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  This gate has no ticket types allocated, so there are no bands to count.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {types.map((type, index) => (
+                    <div key={type.id} className="grid grid-cols-[1fr_8rem] items-center gap-3">
+                      <Label htmlFor={`bands-${type.id}`} className="text-base">
+                        {type.name}
+                      </Label>
+                      <Input
+                        id={`bands-${type.id}`}
+                        inputMode="numeric"
+                        placeholder="Bands left"
+                        className="h-12 text-right text-lg md:text-lg"
+                        autoFocus={index === 0}
+                        value={bands[type.id] ?? ''}
+                        aria-invalid={
+                          (bands[type.id] ?? '').trim() !== '' && whole(bands[type.id]) === null
+                            ? true
+                            : undefined
+                        }
+                        onChange={(event) =>
+                          setBands((current) => ({ ...current, [type.id]: event.target.value }))
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+              {unsynced > 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {unsynced} {unsynced === 1 ? 'sale' : 'sales'} on this till have not synced yet;
+                  they stay in your drawer.
+                </p>
+              ) : null}
+              <Button
+                size="lg"
+                className="h-12"
+                disabled={!allBandsCounted}
+                onClick={() => setStep('cash')}
+              >
+                Next: count the cash
+              </Button>
+              <p className="text-xs text-muted-foreground">
+                Your drawer keeps selling until you finish the cash count.
               </p>
-              <Input
-                id="gate-bands"
-                inputMode="numeric"
-                placeholder="Count the unused bands"
-                className="h-12 text-lg md:text-lg"
-                value={bands}
-                aria-invalid={bands.trim() !== '' && countedBands === null ? true : undefined}
-                onChange={(event) => setBands(event.target.value)}
+            </>
+          ) : (
+            <>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="counted-cash" className="text-sm font-semibold">
+                  Counted cash ({currency})
+                </Label>
+                <Input
+                  id="counted-cash"
+                  inputMode="decimal"
+                  placeholder="Count and enter the total"
+                  className="h-14 text-xl md:text-xl"
+                  autoFocus
+                  value={cash}
+                  aria-invalid={cash.trim() !== '' && counted === null ? true : undefined}
+                  onChange={(event) => setCash(event.target.value)}
+                />
+              </div>
+              <Textarea
+                placeholder="Note for the manager (optional)"
+                maxLength={500}
+                rows={3}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
               />
-            </div>
-          ) : null}
-          {unsynced > 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {unsynced} {unsynced === 1 ? 'sale' : 'sales'} on this till have not synced yet; they
-              stay in your drawer.
-            </p>
-          ) : null}
-          <Button
-            size="lg"
-            className="h-12"
-            disabled={pending || (last && countedBands === null)}
-            onClick={() =>
-              startTransition(async () => {
-                await controller.endShift(last ? countedBands : null);
-              })
-            }
-          >
-            End shift
-          </Button>
+              <Button
+                size="lg"
+                className="h-14 text-base"
+                disabled={pending || counted === null}
+                onClick={finish}
+              >
+                End shift and print report
+              </Button>
+              <Button variant="ghost" disabled={pending} onClick={() => setStep('bands')}>
+                Back to the bands
+              </Button>
+            </>
+          )}
         </CardContent>
       </Card>
     </div>
@@ -518,6 +581,37 @@ function CashUp({
           </>
         ) : null}
       </dl>
+
+      {cashUp.bandsByType?.length ? (
+        <div className="overflow-hidden rounded-xl border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/60 text-left text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2 font-medium">Bands</th>
+                <th className="px-4 py-2 text-right font-medium">Expected</th>
+                <th className="px-4 py-2 text-right font-medium">Counted</th>
+                <th className="px-4 py-2 text-right font-medium">Difference</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cashUp.bandsByType.map((row) => (
+                <tr key={row.name} className="border-t">
+                  <td className="px-4 py-2">{row.name}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">
+                    {Math.max(0, row.expectedLeft)}
+                  </td>
+                  <td className="px-4 py-2 text-right tabular-nums">{row.counted}</td>
+                  <td
+                    className={`px-4 py-2 text-right tabular-nums ${row.variance < 0 ? 'text-destructive' : ''}`}
+                  >
+                    {row.variance > 0 ? `+${row.variance}` : row.variance}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
 
       <div className="overflow-hidden rounded-xl border">
         <table className="w-full text-sm">

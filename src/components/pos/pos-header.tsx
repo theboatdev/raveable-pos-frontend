@@ -1,6 +1,6 @@
 'use client';
 
-import { UserButton } from '@clerk/nextjs';
+import { UserMenu } from '@/components/clerk-widgets';
 import { cn } from 'cn';
 import { ArrowLeftRight } from 'lucide-react';
 import Link from 'next/link';
@@ -103,7 +103,7 @@ export function PosHeader({
 
       <div className="flex items-center justify-end gap-3">
         <SyncStatus />
-        <UserButton />
+        <UserMenu />
       </div>
     </header>
   );

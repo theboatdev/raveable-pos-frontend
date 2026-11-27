@@ -93,7 +93,7 @@ export function ShiftsTable({
           <TableHead className="text-right">Expected</TableHead>
           <TableHead className="text-right">Counted</TableHead>
           <TableHead className="text-right">Variance</TableHead>
-          <TableHead className="text-right">Gate bands</TableHead>
+          <TableHead className="text-right">Bands left</TableHead>
           <TableHead>Status</TableHead>
           {canReview ? <TableHead /> : null}
         </TableRow>
@@ -161,6 +161,17 @@ export function ShiftsTable({
                     >
                       {shift.bandsVariance > 0 ? '+' : ''}
                       {shift.bandsVariance}
+                    </span>
+                  ) : null}
+                  {shift.bands?.some((b) => b.counted !== null) ? (
+                    <span className="block text-xs text-muted-foreground">
+                      {shift.bands
+                        .filter((b) => b.counted !== null)
+                        .map(
+                          (b) =>
+                            `${b.name} ${b.counted}/${Math.max(0, b.expectedLeft)}${b.variance ? ` (${b.variance > 0 ? '+' : ''}${b.variance})` : ''}`,
+                        )
+                        .join(' · ')}
                     </span>
                   ) : null}
                 </>

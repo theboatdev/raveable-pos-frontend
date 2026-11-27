@@ -1,6 +1,6 @@
 'use client';
 
-import { OrganizationSwitcher, UserButton } from '@clerk/nextjs';
+import { OrgSwitcher, UserMenu } from '@/components/clerk-widgets';
 import {
   Activity,
   ArrowLeft,
@@ -164,7 +164,7 @@ export function AppSidebar({ shell }: { shell: ShellData | null }) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <OrganizationSwitcher
+        <OrgSwitcher
           hidePersonal
           afterCreateOrganizationUrl="/dashboard"
           afterSelectOrganizationUrl="/dashboard"
@@ -176,7 +176,7 @@ export function AppSidebar({ shell }: { shell: ShellData | null }) {
         </Suspense>
       </SidebarContent>
       <SidebarFooter>
-        <UserButton showName />
+        <UserMenu showName />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

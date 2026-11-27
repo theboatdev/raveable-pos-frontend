@@ -47,8 +47,9 @@ export interface DrawerShift {
   bandsIssued: number;
   bandsUsed: number;
   expectedBandsLeft: number;
-  /** The gate's bands counted at End shift, when this was the gate's last open drawer. */
+  /** Bands counted at End shift: their total, and per ticket type (BANDS.md). */
   countedBandsLeft: number | null;
+  bandCounts?: BandCount[] | null;
   summary: ShiftSummary;
 }
 
@@ -147,6 +148,8 @@ export interface CashUpSummary {
   expectedBandsLeft: number;
   countedBandsLeft: number | null;
   bandsVariance: number | null;
+  /** Per ticket type, once counted: shown on the tray report (BANDS.md). */
+  bandsByType?: { name: string; expectedLeft: number; counted: number; variance: number }[];
 }
 
 /** Body of POST /v1/pos/gates/:gateId/orders. */
@@ -208,7 +211,13 @@ export type OutboxEntry = {
       /** End shift: the drawer takes no more sales. Says who, as the outbox may sync it after they signed out. */
       kind: 'shift.end';
       shiftId: string;
-      payload: { endedAt: string; endedBy?: string; countedBandsLeft: number | null };
+      payload: {
+        endedAt: string;
+        endedBy?: string;
+        /** Bands left per ticket type (BANDS.md); `countedBandsLeft` is their total. */
+        countedBands?: BandCount[];
+        countedBandsLeft: number | null;
+      };
     }
   | {
       /** The tray counted at the till (after End shift). */
@@ -286,4 +295,10 @@ export interface PosExpenses {
   people: Record<string, string>;
   /** Owners and the event's Event Managers who have a PIN. */
   approvers: { userId: string; name: string }[];
+}
+
+/** Wristbands left of one ticket type, counted at End shift (BANDS.md). */
+export interface BandCount {
+  ticketTypeId: string;
+  counted: number;
 }

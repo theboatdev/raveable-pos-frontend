@@ -8,6 +8,7 @@ import type {
   OrderPayload,
   OutboxEntry,
   PosApiOrder,
+  BandCount,
   PosCustomer,
   PosExpenses,
   PosSale,
@@ -751,9 +752,11 @@ export class PosController {
    * no one else has a drawer open at the gate. The tray is counted next, here or by a
    * manager on Shifts & cash-up.
    */
-  async endShift(countedBandsLeft: number | null) {
+  async endShift(countedBands: BandCount[]) {
     const shift = this.state.shift;
     if (!shift) return;
+    // Bands left per ticket type (BANDS.md); the total goes along for older APIs.
+    const countedBandsLeft = countedBands.reduce((sum, row) => sum + row.counted, 0);
     const endedAt = new Date().toISOString();
     await idb.put('outbox', {
       clientOrderId: `shift-end:${shift.id}`,
@@ -762,11 +765,11 @@ export class PosController {
       gateId: this.gateId,
       eventId: this.state.session?.event.id ?? '',
       createdAt: endedAt,
-      payload: { endedAt, endedBy: this.cashier()?.userId, countedBandsLeft },
+      payload: { endedAt, endedBy: this.cashier()?.userId, countedBands, countedBandsLeft },
       error: null,
     } satisfies OutboxEntry);
     await this.saveShift(null);
-    await this.saveEnded({ ...shift, endedAt, countedBandsLeft });
+    await this.saveEnded({ ...shift, endedAt, countedBandsLeft, bandCounts: countedBands });
     await this.reloadLocal();
     void this.sync();
   }
@@ -812,7 +815,38 @@ export class PosController {
       expectedBandsLeft: shift.expectedBandsLeft,
       countedBandsLeft: bands,
       bandsVariance: bands === null ? null : bands - shift.expectedBandsLeft,
+      bandsByType: this.bandsByType(shift.bandCounts ?? []),
     };
+  }
+
+  /**
+   * Each ticket type's band count against what the gate should have left of it: one band
+   * per ticket allocated, less those sold (BANDS.md). The till's figures, from its cached
+   * session; the API works out the official ones.
+   */
+  private bandsByType(counts: BandCount[]) {
+    const types = new Map((this.state.session?.ticketTypes ?? []).map((t) => [t.id, t]));
+    // Sales still waiting in the outbox are not in the cached sold counts yet.
+    const waiting = new Map<string, number>();
+    for (const entry of this.state.outbox) {
+      if (!isSale(entry) || entry.error) continue;
+      for (const line of entry.payload.lines) {
+        waiting.set(line.ticketTypeId, (waiting.get(line.ticketTypeId) ?? 0) + line.quantity);
+      }
+    }
+    return counts.flatMap((row) => {
+      const type = types.get(row.ticketTypeId);
+      if (!type) return [];
+      const expectedLeft = type.allocated - type.sold - (waiting.get(type.id) ?? 0);
+      return [
+        {
+          name: type.name,
+          expectedLeft,
+          counted: row.counted,
+          variance: row.counted - expectedLeft,
+        },
+      ];
+    });
   }
 
   /**

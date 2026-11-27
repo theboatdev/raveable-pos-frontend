@@ -1,4 +1,4 @@
-import { OrganizationSwitcher, UserButton } from '@clerk/nextjs';
+import { OrgSwitcher, UserMenu } from '@/components/clerk-widgets';
 import { Suspense } from 'react';
 
 export const metadata = { title: 'Organisation deleted' };
@@ -19,12 +19,12 @@ export default function OrganisationDeletedPage() {
       </div>
       <Suspense>
         <div className="flex items-center gap-3">
-          <OrganizationSwitcher
+          <OrgSwitcher
             hidePersonal
             afterSelectOrganizationUrl="/dashboard"
             afterCreateOrganizationUrl="/dashboard"
           />
-          <UserButton />
+          <UserMenu />
         </div>
       </Suspense>
     </main>

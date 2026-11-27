@@ -14,7 +14,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { formatMoney } from '@/lib/format';
+import { PAYMENT_LABEL, formatMoney } from '@/lib/format';
 import type { PosSale } from '@/lib/pos/types';
 import { usePos } from './pos-provider';
 
@@ -101,7 +101,9 @@ function ReversalForm({
       onDone(
         cash
           ? `${verb}. Give the customer ${amount} back from the drawer.`
-          : `${verb}. Refund ${amount} on the card terminal.`,
+          : sale.receipt.payment.method === 'card'
+            ? `${verb}. Refund ${amount} on the card terminal.`
+            : `${verb}. Send ${amount} back to the customer by bank transfer.`,
       );
     });
   };
@@ -117,7 +119,7 @@ function ReversalForm({
             : `Void or refund #${sale.receipt.ref}`}
         </DialogTitle>
         <DialogDescription>
-          {amount} by {cash ? 'cash' : 'card'} ·{' '}
+          {amount} by {PAYMENT_LABEL[sale.receipt.payment.method].toLowerCase()} ·{' '}
           {sale.receipt.lines.map((line) => `${line.quantity} × ${line.name}`).join(', ')}. Its
           tickets stop working and its bands go back to the gate’s count.
         </DialogDescription>

@@ -26,7 +26,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { decideReversal, reverseOrder } from '@/lib/actions/orders';
 import type { Order } from '@/lib/api/types';
-import { formatDateTime, formatMoney } from '@/lib/format';
+import { PAYMENT_LABEL, formatDateTime, formatMoney } from '@/lib/format';
 
 const STATUS_LABEL = { completed: 'Completed', voided: 'Voided', refunded: 'Refunded' } as const;
 
@@ -116,7 +116,7 @@ export function OrdersTable({
               <TableCell className="text-right tabular-nums">
                 {formatMoney(order.totalMinor, order.currency)}
               </TableCell>
-              <TableCell className="text-sm capitalize">{order.payment.method}</TableCell>
+              <TableCell className="text-sm">{PAYMENT_LABEL[order.payment.method]}</TableCell>
               <TableCell>
                 <OrderBadges order={order} />
               </TableCell>
@@ -228,7 +228,7 @@ function OrderDialog({
                   <dd>
                     {order.payment.method === 'cash'
                       ? `Cash ${money(order.payment.tenderedMinor)}, change ${money(order.payment.changeMinor)}`
-                      : `Card${order.payment.reference ? ` · ${order.payment.reference}` : ''}`}
+                      : `${PAYMENT_LABEL[order.payment.method]}${order.payment.reference ? ` · ${order.payment.reference}` : ''}`}
                   </dd>
                 </div>
               </dl>

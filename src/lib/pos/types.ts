@@ -5,6 +5,7 @@ export interface ShiftSummary {
   byTicketType: { ticketTypeId: string; name: string; tickets: number; grossMinor: number }[];
   cash: { orderCount: number; totalMinor: number };
   card: { orderCount: number; totalMinor: number };
+  bankTransfer: { orderCount: number; totalMinor: number };
   discountMinor: number;
   offlineCount: number;
   reversed: Partial<Record<'voided' | 'refunded', { orderCount: number; amountMinor: number }>>;
@@ -34,6 +35,7 @@ export interface DrawerShift {
   ticketCount: number;
   cashSalesMinor: number;
   cardSalesMinor: number;
+  transferSalesMinor: number;
   expectedCashMinor: number;
   bandsIssued: number;
   bandsUsed: number;
@@ -62,6 +64,7 @@ export interface PosSession {
     timezone: string;
     tax: OrganisationSettings['tax'];
     phoneCountryCode: string;
+    bankAccount: OrganisationSettings['bankAccount'];
   };
   /** Ticket types allocated to this gate. `remaining` is this gate's, within the quota. */
   ticketTypes: {
@@ -124,6 +127,7 @@ export interface CashUpSummary {
   openingCountedMinor: number | null;
   cashSalesMinor: number;
   cardSalesMinor: number;
+  transferSalesMinor: number;
   orderCount: number;
   ticketCount: number;
   summary: ShiftSummary;
@@ -145,7 +149,9 @@ export interface OrderPayload {
   discount: { presetId: string; name: string; type: 'percent' | 'fixed'; value: number } | null;
   tax: { name: string; ratePercent: number; pricesIncludeTax: boolean };
   totalMinor: number;
-  payment: { method: 'cash'; tenderedMinor: number } | { method: 'card'; reference: string };
+  payment:
+    | { method: 'cash'; tenderedMinor: number }
+    | { method: 'card' | 'bank_transfer'; reference: string };
   customer: { phone: string; name: string; email: string; marketingConsent: boolean } | null;
   ticketCodes: string[];
   shiftId: string | null;
@@ -164,7 +170,7 @@ export interface Receipt {
   totalMinor: number;
   payment:
     | { method: 'cash'; tenderedMinor: number; changeMinor: number }
-    | { method: 'card'; reference: string };
+    | { method: 'card' | 'bank_transfer'; reference: string };
   tickets: { code: string; name: string }[];
   /** Saved on the device, not yet confirmed by the API. */
   pendingSync: boolean;
@@ -249,7 +255,7 @@ export interface PosApiOrder {
   currency: string;
   payment:
     | { method: 'cash'; tenderedMinor: number; changeMinor: number }
-    | { method: 'card'; reference: string | null };
+    | { method: 'card' | 'bank_transfer'; reference: string | null };
   reversal: {
     type: 'void' | 'refund';
     status: 'pending' | 'approved' | 'rejected';

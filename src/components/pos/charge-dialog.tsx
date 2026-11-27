@@ -1,6 +1,6 @@
 'use client';
 
-import { Banknote, CreditCard } from 'lucide-react';
+import { Banknote, CreditCard, Landmark } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,6 +13,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { currencyDigits, formatMoney, parseMoney } from '@/lib/format';
+import type { BankAccount } from '@/lib/api/types';
 import type { SaleDraft } from '@/lib/pos/controller';
 
 /** Notes and round amounts a customer is likely to hand over, in major units. */
@@ -33,13 +34,15 @@ export function quickTenders(totalMinor: number, currency: string): number[] {
 
 /**
  * Taking payment: exact cash finishes the sale at once (Charge, then Exact: two taps);
- * other cash shows the change; card records the terminal's reference.
+ * other cash shows the change; card records the terminal's reference; bank transfer shows
+ * where to send it and completes once the cashier has seen it arrive.
  */
 export function ChargeDialog({
   open,
   onOpenChange,
   totalMinor,
   currency,
+  bankAccount,
   summary,
   pending,
   error,
@@ -49,6 +52,8 @@ export function ChargeDialog({
   onOpenChange: (open: boolean) => void;
   totalMinor: number;
   currency: string;
+  /** The organisation's account for bank transfers, from Settings. */
+  bankAccount: BankAccount | null;
   /** What is being sold, for example "2 × General". */
   summary: string;
   pending: boolean;
@@ -66,6 +71,7 @@ export function ChargeDialog({
           <Payment
             totalMinor={totalMinor}
             currency={currency}
+            bankAccount={bankAccount}
             pending={pending}
             error={error}
             onPay={onPay}
@@ -79,17 +85,19 @@ export function ChargeDialog({
 function Payment({
   totalMinor,
   currency,
+  bankAccount,
   pending,
   error,
   onPay,
 }: {
   totalMinor: number;
   currency: string;
+  bankAccount: BankAccount | null;
   pending: boolean;
   error: string | null;
   onPay: (payment: SaleDraft['payment']) => void;
 }) {
-  const [method, setMethod] = useState<'cash' | 'card'>('cash');
+  const [method, setMethod] = useState<SaleDraft['payment']['method']>('cash');
   const [tendered, setTendered] = useState('');
   const [reference, setReference] = useState('');
   const money = (minor: number) => formatMoney(minor, currency);
@@ -99,11 +107,12 @@ function Payment({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Payment method">
+      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Payment method">
         {(
           [
             ['cash', 'Cash', Banknote],
             ['card', 'Card', CreditCard],
+            ['bank_transfer', 'Transfer', Landmark],
           ] as const
         ).map(([value, label, Icon]) => (
           <Button
@@ -173,7 +182,7 @@ function Payment({
             Complete sale
           </Button>
         </>
-      ) : (
+      ) : method === 'card' ? (
         <>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="pos-card-ref">Card terminal reference (optional)</Label>
@@ -192,6 +201,48 @@ function Payment({
             onClick={() => onPay({ method: 'card', reference: reference.trim() })}
           >
             Card approved · complete sale
+          </Button>
+        </>
+      ) : (
+        <>
+          {bankAccount ? (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-xl bg-muted px-4 py-3 text-sm">
+              <dt className="text-muted-foreground">Bank</dt>
+              <dd className="font-medium">
+                {bankAccount.bankName}
+                {bankAccount.branch ? `, ${bankAccount.branch}` : ''}
+              </dd>
+              <dt className="text-muted-foreground">Account name</dt>
+              <dd className="font-medium">{bankAccount.accountName}</dd>
+              <dt className="text-muted-foreground">Account no.</dt>
+              <dd className="font-mono text-base font-semibold select-all">
+                {bankAccount.accountNumber}
+              </dd>
+              <dt className="text-muted-foreground">Amount</dt>
+              <dd className="font-semibold tabular-nums">{money(totalMinor)}</dd>
+            </dl>
+          ) : (
+            <p className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">
+              No bank account is set for this organisation. An Owner can add one in Settings.
+            </p>
+          )}
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="pos-transfer-ref">Transfer reference or payer name (optional)</Label>
+            <Input
+              id="pos-transfer-ref"
+              className="h-12"
+              maxLength={40}
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+            />
+          </div>
+          <Button
+            size="lg"
+            className="h-14 text-base"
+            disabled={pending}
+            onClick={() => onPay({ method: 'bank_transfer', reference: reference.trim() })}
+          >
+            Transfer received · complete sale
           </Button>
         </>
       )}

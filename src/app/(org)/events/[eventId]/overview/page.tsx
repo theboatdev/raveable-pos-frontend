@@ -19,7 +19,7 @@ import {
 import { getEventContext, getMembersIfAllowed } from '@/lib/api/events';
 import { api } from '@/lib/api/server';
 import type { EventOverview } from '@/lib/api/types';
-import { formatDateRange, formatDateTime, formatMoney } from '@/lib/format';
+import { PAYMENT_LABEL, formatDateRange, formatDateTime, formatMoney } from '@/lib/format';
 import { can } from '@/lib/permissions';
 
 export const metadata = { title: 'Overview' };
@@ -223,11 +223,11 @@ async function Overview({ params }: { params: Promise<{ eventId: string }> }) {
           <CardContent>
             <Table>
               <TableBody>
-                {(['cash', 'card'] as const).map((method) => {
+                {(['cash', 'card', 'bank_transfer'] as const).map((method) => {
                   const row = data.byPayment.find((p) => p.method === method);
                   return (
                     <TableRow key={method}>
-                      <TableCell className="capitalize">{method}</TableCell>
+                      <TableCell>{PAYMENT_LABEL[method]}</TableCell>
                       <TableCell className="text-right tabular-nums">
                         {row?.orderCount ?? 0} orders
                       </TableCell>

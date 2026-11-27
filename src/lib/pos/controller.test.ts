@@ -23,6 +23,7 @@ function drawer(overrides: Partial<Drawer> = {}): Drawer {
     ticketCount: 0,
     cashSalesMinor: 0,
     cardSalesMinor: 0,
+    transferSalesMinor: 0,
     expectedCashMinor: 100000,
     bandsIssued: 50,
     bandsUsed: 0,
@@ -32,6 +33,7 @@ function drawer(overrides: Partial<Drawer> = {}): Drawer {
       byTicketType: [],
       cash: { orderCount: 0, totalMinor: 0 },
       card: { orderCount: 0, totalMinor: 0 },
+      bankTransfer: { orderCount: 0, totalMinor: 0 },
       discountMinor: 0,
       offlineCount: 0,
       reversed: {},
@@ -60,6 +62,7 @@ function session(gateId: string, openShift: Drawer | null, remaining = 10): PosS
       timezone: 'Asia/Colombo',
       tax: { name: 'VAT', ratePercent: 0, pricesIncludeTax: true },
       phoneCountryCode: '94',
+      bankAccount: null,
     },
     ticketTypes: [
       {
@@ -621,7 +624,11 @@ describe('customers and voids at the till', () => {
 
 describe('withPending', () => {
   it('adds the device’s unsynced sales in this drawer, and only those', () => {
-    const entry = (shiftId: string, method: 'cash' | 'card', totalMinor: number) => ({
+    const entry = (
+      shiftId: string,
+      method: 'cash' | 'card' | 'bank_transfer',
+      totalMinor: number,
+    ) => ({
       clientOrderId: crypto.randomUUID(),
       gateId: 'g',
       eventId: 'e',
@@ -638,7 +645,7 @@ describe('withPending', () => {
         payment:
           method === 'cash'
             ? { method: 'cash' as const, tenderedMinor: totalMinor }
-            : { method: 'card' as const, reference: '' },
+            : { method, reference: '' },
         customer: null,
         ticketCodes: [],
         shiftId,
@@ -648,17 +655,19 @@ describe('withPending', () => {
     const result = withPending(drawer(), [
       entry(DRAWER_ID, 'cash', 1000),
       entry(DRAWER_ID, 'card', 500),
+      entry(DRAWER_ID, 'bank_transfer', 300),
       entry('another-drawer', 'cash', 9999),
     ]);
 
     expect(result).toMatchObject({
-      orderCount: 2,
-      ticketCount: 4,
+      orderCount: 3,
+      ticketCount: 6,
       cashSalesMinor: 1000,
       cardSalesMinor: 500,
+      transferSalesMinor: 300,
       expectedCashMinor: 101000,
-      bandsUsed: 4,
-      expectedBandsLeft: 46,
+      bandsUsed: 6,
+      expectedBandsLeft: 44,
     });
   });
 });

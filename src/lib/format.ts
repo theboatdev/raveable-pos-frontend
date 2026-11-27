@@ -74,3 +74,10 @@ export function formatDateTime(iso: string, timeZone: string): string {
     timeZone,
   }).format(new Date(iso));
 }
+
+/** How each payment method is named on screens, receipts and reports. */
+export const PAYMENT_LABEL = {
+  cash: 'Cash',
+  card: 'Card',
+  bank_transfer: 'Bank transfer',
+} as const;

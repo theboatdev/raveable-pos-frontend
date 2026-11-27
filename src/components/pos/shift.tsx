@@ -361,8 +361,9 @@ export function ShiftEnded({ onCounted }: { onCounted: (report: CashUpSummary) =
         <CardHeader>
           <CardTitle>Count your tray</CardTitle>
           <CardDescription>
-            Count all the cash in your tray, the float included. Card payments are not in it. What
-            was expected, and any difference, shows once you have entered your count.
+            Count all the cash in your tray, the float included. Card and bank transfer payments are
+            not in it. What was expected, and any difference, shows once you have entered your
+            count.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -494,6 +495,8 @@ function CashUp({
         <dd className="text-right tabular-nums">{money(summary.cashReversedMinor ?? 0)}</dd>
         <dt className="text-muted-foreground">Card (not in the tray)</dt>
         <dd className="text-right tabular-nums">{money(cashUp.cardSalesMinor)}</dd>
+        <dt className="text-muted-foreground">Bank transfer (not in the tray)</dt>
+        <dd className="text-right tabular-nums">{money(cashUp.transferSalesMinor ?? 0)}</dd>
         <dt className="font-medium">Expected cash</dt>
         <dd className="text-right font-medium tabular-nums">{money(cashUp.expectedCashMinor)}</dd>
         <dt className="text-muted-foreground">Counted cash</dt>

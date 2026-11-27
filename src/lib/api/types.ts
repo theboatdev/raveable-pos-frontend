@@ -29,6 +29,15 @@ export interface OrganisationSettings {
   contactEmail: string | null;
   contactPhone: string | null;
   phoneCountryCode: string;
+  /** Where customers send bank transfers; shown on the till. */
+  bankAccount: BankAccount | null;
+}
+
+export interface BankAccount {
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  branch: string;
 }
 
 export interface Organisation {
@@ -183,7 +192,8 @@ export interface Order {
   currency: string;
   payment:
     | { method: 'cash'; tenderedMinor: number; changeMinor: number }
-    | { method: 'card'; reference: string | null };
+    | { method: 'card'; reference: string | null }
+    | { method: 'bank_transfer'; reference: string | null };
   customer: {
     name: string | null;
     phone: string | null;
@@ -268,6 +278,7 @@ export interface Shift {
   ticketCount: number;
   cashSalesMinor: number;
   cardSalesMinor: number;
+  transferSalesMinor: number;
   expectedCashMinor: number;
   countedCashMinor: number | null;
   varianceMinor: number | null;
@@ -330,7 +341,11 @@ export interface EventOverview {
     } | null;
   })[];
   byCashier: (SalesFigures & { userId: string })[];
-  byPayment: { method: 'cash' | 'card'; orderCount: number; revenueMinor: number }[];
+  byPayment: {
+    method: 'cash' | 'card' | 'bank_transfer';
+    orderCount: number;
+    revenueMinor: number;
+  }[];
 }
 
 export interface Dashboard {
@@ -363,6 +378,7 @@ export interface SalesRow {
   revenueMinor: number;
   cashMinor: number;
   cardMinor: number;
+  transferMinor: number;
   reversedCount: number;
   reversedMinor: number;
 }

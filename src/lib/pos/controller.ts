@@ -80,7 +80,9 @@ export interface CartLine {
 export interface SaleDraft {
   lines: CartLine[];
   discountId: string | null;
-  payment: { method: 'cash'; tenderedMinor: number } | { method: 'card'; reference: string };
+  payment:
+    | { method: 'cash'; tenderedMinor: number }
+    | { method: 'card' | 'bank_transfer'; reference: string };
   customer: { phone: string; name: string; email: string; marketingConsent: boolean } | null;
 }
 
@@ -163,6 +165,7 @@ const withTimeout = <T>(promise: Promise<T>, ms: number) =>
 export function withPending(shift: DrawerShift, outbox: OutboxEntry[]): DrawerShift {
   let cash = 0;
   let card = 0;
+  let transfer = 0;
   let orders = 0;
   let tickets = 0;
   for (const entry of outbox) {
@@ -170,8 +173,10 @@ export function withPending(shift: DrawerShift, outbox: OutboxEntry[]): DrawerSh
     if (entry.payload.shiftId !== shift.id) continue;
     orders += 1;
     tickets += entry.payload.lines.reduce((sum, line) => sum + line.quantity, 0);
-    if (entry.payload.payment.method === 'cash') cash += entry.payload.totalMinor;
-    else card += entry.payload.totalMinor;
+    const { method } = entry.payload.payment;
+    if (method === 'cash') cash += entry.payload.totalMinor;
+    else if (method === 'card') card += entry.payload.totalMinor;
+    else transfer += entry.payload.totalMinor;
   }
   return {
     ...shift,
@@ -179,6 +184,7 @@ export function withPending(shift: DrawerShift, outbox: OutboxEntry[]): DrawerSh
     ticketCount: shift.ticketCount + tickets,
     cashSalesMinor: shift.cashSalesMinor + cash,
     cardSalesMinor: shift.cardSalesMinor + card,
+    transferSalesMinor: (shift.transferSalesMinor ?? 0) + transfer,
     expectedCashMinor: shift.expectedCashMinor + cash,
     bandsUsed: shift.bandsUsed + tickets,
     expectedBandsLeft: shift.expectedBandsLeft - tickets,
@@ -222,7 +228,7 @@ export function saleFromOrder(order: PosApiOrder): PosSale {
       payment:
         order.payment.method === 'cash'
           ? order.payment
-          : { method: 'card', reference: order.payment.reference ?? '' },
+          : { method: order.payment.method, reference: order.payment.reference ?? '' },
       tickets: order.tickets.map((ticket) => ({
         code: ticket.code,
         name: names.get(ticket.ticketTypeId) ?? 'Ticket',
@@ -605,7 +611,11 @@ export class PosController {
    * An accepted online sale comes off the cached availability, bands and drawer figures
    * until the next refresh.
    */
-  private takeFromSession(lines: CartLine[], method: 'cash' | 'card', totalMinor: number) {
+  private takeFromSession(
+    lines: CartLine[],
+    method: SaleDraft['payment']['method'],
+    totalMinor: number,
+  ) {
     const session = this.state.session;
     const shift = this.state.shift;
     if (!session) return;
@@ -634,6 +644,8 @@ export class PosController {
         ticketCount: shift.ticketCount + tickets,
         cashSalesMinor: shift.cashSalesMinor + (method === 'cash' ? totalMinor : 0),
         cardSalesMinor: shift.cardSalesMinor + (method === 'card' ? totalMinor : 0),
+        transferSalesMinor:
+          (shift.transferSalesMinor ?? 0) + (method === 'bank_transfer' ? totalMinor : 0),
         expectedCashMinor: shift.expectedCashMinor + (method === 'cash' ? totalMinor : 0),
         bandsUsed: shift.bandsUsed + tickets,
         expectedBandsLeft: shift.expectedBandsLeft - tickets,
@@ -778,6 +790,7 @@ export class PosController {
       openingCountedMinor: shift.openingCountedMinor,
       cashSalesMinor: shift.cashSalesMinor,
       cardSalesMinor: shift.cardSalesMinor,
+      transferSalesMinor: shift.transferSalesMinor ?? 0,
       orderCount: shift.orderCount,
       ticketCount: shift.ticketCount,
       summary: shift.summary,

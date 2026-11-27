@@ -161,6 +161,7 @@ async function Sales({
               <TableHead className="text-right">Revenue</TableHead>
               <TableHead className="text-right">Cash</TableHead>
               <TableHead className="text-right">Card</TableHead>
+              <TableHead className="text-right">Bank transfer</TableHead>
               <TableHead className="text-right">Voided / refunded</TableHead>
             </TableRow>
           </TableHeader>
@@ -181,6 +182,9 @@ async function Sales({
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{money(row.cashMinor)}</TableCell>
                 <TableCell className="text-right tabular-nums">{money(row.cardMinor)}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {money(row.transferMinor ?? 0)}
+                </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {row.reversedCount ? `${row.reversedCount} · ${money(row.reversedMinor)}` : '—'}
                 </TableCell>
@@ -209,6 +213,9 @@ async function Sales({
               </TableCell>
               <TableCell className="text-right tabular-nums">
                 {money(report.totals.cardMinor)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {money(report.totals.transferMinor ?? 0)}
               </TableCell>
               <TableCell className="text-right tabular-nums">
                 {report.totals.reversedCount} · {money(report.totals.reversedMinor)}

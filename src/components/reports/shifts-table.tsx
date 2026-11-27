@@ -127,6 +127,7 @@ export function ShiftsTable({
               {uncounted(shift) ? '—' : money(shift.cashSalesMinor)}
               <span className="block text-xs text-muted-foreground">
                 card {money(shift.cardSalesMinor)}
+                {shift.transferSalesMinor ? ` · transfer ${money(shift.transferSalesMinor)}` : ''}
               </span>
             </TableCell>
             <TableCell className="text-right tabular-nums">
@@ -338,6 +339,8 @@ function ReviewForm({
         <dd className="text-right tabular-nums">{money(shift.cashSalesMinor)}</dd>
         <dt className="text-muted-foreground">Card (not in the tray)</dt>
         <dd className="text-right tabular-nums">{money(shift.cardSalesMinor)}</dd>
+        <dt className="text-muted-foreground">Bank transfer (not in the tray)</dt>
+        <dd className="text-right tabular-nums">{money(shift.transferSalesMinor)}</dd>
       </dl>
       {shift.openingVarianceMinor ? (
         <p className="text-sm">

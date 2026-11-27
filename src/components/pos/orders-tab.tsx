@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { formatMoney } from '@/lib/format';
+import { PAYMENT_LABEL, formatMoney } from '@/lib/format';
 import { isSale, type PosSale } from '@/lib/pos/types';
 import { usePos } from './pos-provider';
 import { ReceiptView } from './receipt-dialog';
@@ -200,9 +200,7 @@ export function OrdersTab() {
                   {sale.receipt.lines.map((l) => `${l.quantity} × ${l.name}`).join(', ')} ·{' '}
                   <span className="text-muted-foreground">{customerOf(sale)}</span>
                 </span>
-                <span className="text-sm">
-                  {sale.receipt.payment.method === 'cash' ? 'Cash' : 'Card'}
-                </span>
+                <span className="text-sm">{PAYMENT_LABEL[sale.receipt.payment.method]}</span>
                 <span className="text-right font-semibold tabular-nums">
                   {formatMoney(sale.receipt.totalMinor, sale.receipt.currency)}
                 </span>

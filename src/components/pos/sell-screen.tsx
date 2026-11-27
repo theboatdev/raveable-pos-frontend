@@ -414,6 +414,7 @@ export function SellScreen() {
         }}
         totalMinor={totals.totalMinor}
         currency={currency}
+        bankAccount={session.organisation.bankAccount ?? null}
         summary={lines.map((line) => `${line.quantity} × ${line.type.name}`).join(', ')}
         pending={pending}
         error={error}

@@ -83,6 +83,7 @@ export function OrdersTable({
           <TableRow>
             <TableHead>Order</TableHead>
             <TableHead>Sold</TableHead>
+            <TableHead>Customer</TableHead>
             <TableHead>Gate</TableHead>
             <TableHead>Cashier</TableHead>
             <TableHead className="text-right">Tickets</TableHead>
@@ -104,6 +105,11 @@ export function OrdersTable({
                 </button>
               </TableCell>
               <TableCell className="text-sm">{formatDateTime(order.soldAt, timezone)}</TableCell>
+              <TableCell className="text-sm">
+                {order.customer?.name ?? order.customer?.phone ?? (
+                  <span className="text-muted-foreground">—</span>
+                )}
+              </TableCell>
               <TableCell className="text-sm">{order.gateName}</TableCell>
               <TableCell className="text-sm">{names[order.soldBy] ?? 'Former member'}</TableCell>
               <TableCell className="text-right tabular-nums">{order.tickets.length}</TableCell>

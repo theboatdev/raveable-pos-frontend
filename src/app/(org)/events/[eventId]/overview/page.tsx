@@ -19,7 +19,7 @@ import {
 import { getEventContext, getMembersIfAllowed } from '@/lib/api/events';
 import { api } from '@/lib/api/server';
 import type { EventOverview } from '@/lib/api/types';
-import { formatDateRange, formatDateTime, formatMoney } from '@/lib/format';
+import { PAYMENT_LABEL, formatDateRange, formatDateTime, formatMoney } from '@/lib/format';
 import { can } from '@/lib/permissions';
 
 export const metadata = { title: 'Overview' };
@@ -49,8 +49,12 @@ async function Overview({ params }: { params: Promise<{ eventId: string }> }) {
   const names = Object.fromEntries(members.map((m) => [m.userId, m.name]));
   const money = (minor: number) => formatMoney(minor, currency);
   const { totals } = data;
+  const partly = totals.reversed.partiallyRefunded;
+  // Whole orders voided or refunded, plus what partial refunds handed back.
   const reversedAmount =
-    (totals.reversed.voided?.amountMinor ?? 0) + (totals.reversed.refunded?.amountMinor ?? 0);
+    (totals.reversed.voided?.amountMinor ?? 0) +
+    (totals.reversed.refunded?.amountMinor ?? 0) +
+    (partly?.amountMinor ?? 0);
 
   return (
     <div className="flex flex-col gap-6">
@@ -60,7 +64,7 @@ async function Overview({ params }: { params: Promise<{ eventId: string }> }) {
         {formatDateRange(data.event.startsAt, data.event.endsAt, timezone)}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Stat
           label="Tickets sold"
           value={`${totals.ticketsSold.toLocaleString()} / ${data.event.capacity.toLocaleString()}`}
@@ -72,9 +76,14 @@ async function Overview({ params }: { params: Promise<{ eventId: string }> }) {
           detail={`${totals.orderCount} orders`}
         />
         <Stat
+          label="Expenses"
+          value={money(totals.expensesMinor ?? 0)}
+          detail={`Net after expenses ${money(totals.netAfterExpensesMinor ?? totals.revenueMinor)}`}
+        />
+        <Stat
           label="Voided or refunded"
           value={money(reversedAmount)}
-          detail={`${(totals.reversed.voided?.orderCount ?? 0) + (totals.reversed.refunded?.orderCount ?? 0)} orders`}
+          detail={`${(totals.reversed.voided?.orderCount ?? 0) + (totals.reversed.refunded?.orderCount ?? 0)} orders${partly ? ` · ${partly.orderCount} partly refunded` : ''}`}
         />
         <Stat
           label="Needs attention"
@@ -223,11 +232,11 @@ async function Overview({ params }: { params: Promise<{ eventId: string }> }) {
           <CardContent>
             <Table>
               <TableBody>
-                {(['cash', 'card'] as const).map((method) => {
+                {(['cash', 'card', 'bank_transfer'] as const).map((method) => {
                   const row = data.byPayment.find((p) => p.method === method);
                   return (
                     <TableRow key={method}>
-                      <TableCell className="capitalize">{method}</TableCell>
+                      <TableCell>{PAYMENT_LABEL[method]}</TableCell>
                       <TableCell className="text-right tabular-nums">
                         {row?.orderCount ?? 0} orders
                       </TableCell>

@@ -161,7 +161,10 @@ async function Sales({
               <TableHead className="text-right">Revenue</TableHead>
               <TableHead className="text-right">Cash</TableHead>
               <TableHead className="text-right">Card</TableHead>
+              <TableHead className="text-right">Bank transfer</TableHead>
               <TableHead className="text-right">Voided / refunded</TableHead>
+              <TableHead className="text-right">Expenses</TableHead>
+              <TableHead className="text-right">Net after expenses</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -182,7 +185,18 @@ async function Sales({
                 <TableCell className="text-right tabular-nums">{money(row.cashMinor)}</TableCell>
                 <TableCell className="text-right tabular-nums">{money(row.cardMinor)}</TableCell>
                 <TableCell className="text-right tabular-nums">
-                  {row.reversedCount ? `${row.reversedCount} · ${money(row.reversedMinor)}` : '—'}
+                  {money(row.transferMinor ?? 0)}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {row.reversedMinor
+                    ? `${row.reversedCount}${row.partialRefundCount ? ` + ${row.partialRefundCount} partly` : ''} · ${money(row.reversedMinor)}`
+                    : '—'}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {row.expensesMinor ? money(row.expensesMinor) : '—'}
+                </TableCell>
+                <TableCell className="text-right font-medium tabular-nums">
+                  {money(row.netAfterExpensesMinor ?? row.revenueMinor)}
                 </TableCell>
               </TableRow>
             ))}
@@ -211,14 +225,28 @@ async function Sales({
                 {money(report.totals.cardMinor)}
               </TableCell>
               <TableCell className="text-right tabular-nums">
-                {report.totals.reversedCount} · {money(report.totals.reversedMinor)}
+                {money(report.totals.transferMinor ?? 0)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {report.totals.reversedCount}
+                {report.totals.partialRefundCount
+                  ? ` + ${report.totals.partialRefundCount} partly`
+                  : ''}{' '}
+                · {money(report.totals.reversedMinor)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {money(report.totals.expensesMinor ?? 0)}
+              </TableCell>
+              <TableCell className="text-right font-semibold tabular-nums">
+                {money(report.totals.netAfterExpensesMinor ?? report.totals.revenueMinor)}
               </TableCell>
             </TableRow>
           </TableFooter>
         </Table>
       )}
       <p className="text-xs text-muted-foreground">
-        Revenue counts completed orders by the time they were sold.{' '}
+        Revenue counts completed orders by the time they were sold. Expenses are cash paid out of
+        drawers, by the day they were paid, and are not part of revenue or tax.{' '}
         {me.organisation.settings.tax.pricesIncludeTax
           ? 'Prices include tax.'
           : 'Tax is added to prices.'}

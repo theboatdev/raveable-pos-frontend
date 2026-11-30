@@ -1,6 +1,6 @@
 'use client';
 
-import { OrganizationSwitcher, UserButton } from '@clerk/nextjs';
+import { OrgSwitcher, UserMenu } from '@/components/clerk-widgets';
 import {
   Activity,
   ArrowLeft,
@@ -14,6 +14,7 @@ import {
   Ticket,
   UserCog,
   Users,
+  HandCoins,
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
@@ -60,6 +61,7 @@ const EVENT_ICONS: Record<EventNavKey, LucideIcon> = {
   gates: DoorOpen,
   orders: Receipt,
   shifts: Wallet,
+  expenses: HandCoins,
   attendees: Contact,
   settings: Settings,
 };
@@ -162,7 +164,7 @@ export function AppSidebar({ shell }: { shell: ShellData | null }) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <OrganizationSwitcher
+        <OrgSwitcher
           hidePersonal
           afterCreateOrganizationUrl="/dashboard"
           afterSelectOrganizationUrl="/dashboard"
@@ -174,7 +176,7 @@ export function AppSidebar({ shell }: { shell: ShellData | null }) {
         </Suspense>
       </SidebarContent>
       <SidebarFooter>
-        <UserButton showName />
+        <UserMenu showName />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

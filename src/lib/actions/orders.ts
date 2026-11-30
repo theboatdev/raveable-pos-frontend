@@ -41,3 +41,24 @@ export async function decideReversal(
     approve ? 'Approved.' : 'Rejected.',
   );
 }
+
+/**
+ * Refunds some of the order's tickets (PARTIAL_REFUNDS.md), with the manager's PIN:
+ * applied at once. The tickets become void; the money goes back the way it was paid.
+ */
+export async function refundTickets(
+  eventId: string,
+  orderId: string,
+  ticketCodes: string[],
+  reason: string,
+  pin: string,
+): Promise<ActionState> {
+  return attempt(
+    () =>
+      api(`${orderPath(eventId, orderId)}/refunds`, {
+        method: 'POST',
+        body: { ticketCodes, reason, pin },
+      }),
+    ticketCodes.length === 1 ? 'Ticket refunded.' : `${ticketCodes.length} tickets refunded.`,
+  );
+}

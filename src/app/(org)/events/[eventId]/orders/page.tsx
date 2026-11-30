@@ -17,6 +17,7 @@ const FILTERS = [
   { key: 'completed', label: 'Completed' },
   { key: 'voided', label: 'Voided' },
   { key: 'refunded', label: 'Refunded' },
+  { key: 'partially_refunded', label: 'Partly refunded' },
 ] as const;
 
 export default function Page({ params, searchParams }: PageProps<'/events/[eventId]/orders'>) {
@@ -47,7 +48,11 @@ async function Orders({
   const [orders, members] = await Promise.all([getOrders(event.id, status), getMembersIfAllowed()]);
   const names = Object.fromEntries(members.map((member) => [member.userId, member.name]));
   const completed = orders.filter((order) => order.status === 'completed');
-  const takings = completed.reduce((sum, order) => sum + order.totalMinor, 0);
+  // Net of partial refunds (PARTIAL_REFUNDS.md).
+  const takings = completed.reduce(
+    (sum, order) => sum + order.totalMinor - (order.refundedMinor ?? 0),
+    0,
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -72,7 +77,7 @@ async function Orders({
           </Button>
         ))}
       </nav>
-      {status === '' || status === 'completed' ? (
+      {status === '' || status === 'completed' || status === 'partially_refunded' ? (
         <p className="text-sm text-muted-foreground">
           {completed.length} completed {completed.length === 1 ? 'order' : 'orders'} ·{' '}
           {formatMoney(takings, currency)}

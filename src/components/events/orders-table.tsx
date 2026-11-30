@@ -4,6 +4,7 @@ import { CloudOff, TriangleAlert } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -24,9 +25,10 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
-import { decideReversal, reverseOrder } from '@/lib/actions/orders';
+import { decideReversal, refundTickets, reverseOrder } from '@/lib/actions/orders';
 import type { Order } from '@/lib/api/types';
-import { formatDateTime, formatMoney } from '@/lib/format';
+import { PAYMENT_LABEL, formatDateTime, formatMoney } from '@/lib/format';
+import { previewRefund } from '@/lib/refunds';
 
 const STATUS_LABEL = { completed: 'Completed', voided: 'Voided', refunded: 'Refunded' } as const;
 
@@ -36,6 +38,9 @@ function OrderBadges({ order }: { order: Order }) {
       <Badge variant={order.status === 'completed' ? 'outline' : 'secondary'}>
         {STATUS_LABEL[order.status]}
       </Badge>
+      {order.status === 'completed' && order.refundedMinor > 0 ? (
+        <Badge variant="secondary">Partly refunded</Badge>
+      ) : null}
       {order.reversal?.status === 'pending' ? (
         <Badge variant="destructive">
           {order.reversal.type === 'void' ? 'Void' : 'Refund'} requested
@@ -83,6 +88,7 @@ export function OrdersTable({
           <TableRow>
             <TableHead>Order</TableHead>
             <TableHead>Sold</TableHead>
+            <TableHead>Customer</TableHead>
             <TableHead>Gate</TableHead>
             <TableHead>Cashier</TableHead>
             <TableHead className="text-right">Tickets</TableHead>
@@ -104,13 +110,25 @@ export function OrdersTable({
                 </button>
               </TableCell>
               <TableCell className="text-sm">{formatDateTime(order.soldAt, timezone)}</TableCell>
+              <TableCell className="text-sm">
+                {order.customer?.name ?? order.customer?.phone ?? (
+                  <span className="text-muted-foreground">—</span>
+                )}
+              </TableCell>
               <TableCell className="text-sm">{order.gateName}</TableCell>
               <TableCell className="text-sm">{names[order.soldBy] ?? 'Former member'}</TableCell>
-              <TableCell className="text-right tabular-nums">{order.tickets.length}</TableCell>
               <TableCell className="text-right tabular-nums">
-                {formatMoney(order.totalMinor, order.currency)}
+                {order.tickets.length - order.refundedTickets}
               </TableCell>
-              <TableCell className="text-sm capitalize">{order.payment.method}</TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatMoney(order.totalMinor - order.refundedMinor, order.currency)}
+                {order.refundedMinor > 0 ? (
+                  <span className="block text-xs text-muted-foreground">
+                    of {formatMoney(order.totalMinor, order.currency)}
+                  </span>
+                ) : null}
+              </TableCell>
+              <TableCell className="text-sm">{PAYMENT_LABEL[order.payment.method]}</TableCell>
               <TableCell>
                 <OrderBadges order={order} />
               </TableCell>
@@ -222,7 +240,7 @@ function OrderDialog({
                   <dd>
                     {order.payment.method === 'cash'
                       ? `Cash ${money(order.payment.tenderedMinor)}, change ${money(order.payment.changeMinor)}`
-                      : `Card${order.payment.reference ? ` · ${order.payment.reference}` : ''}`}
+                      : `${PAYMENT_LABEL[order.payment.method]}${order.payment.reference ? ` · ${order.payment.reference}` : ''}`}
                   </dd>
                 </div>
               </dl>
@@ -255,72 +273,21 @@ function OrderDialog({
                   .
                 </p>
               ) : null}
-              {reversing ? (
-                <form
-                  id="reverse-form"
-                  className="flex flex-col gap-3 border-t pt-3"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    const form = new FormData(event.currentTarget);
-                    run(() =>
-                      reverseOrder(
-                        order.eventId,
-                        order.id,
-                        form.get('type') === 'refund' ? 'refund' : 'void',
-                        String(form.get('reason') ?? '').trim(),
-                        String(form.get('pin') ?? ''),
-                      ),
-                    );
-                  }}
-                >
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="order-reversal-type">Type</Label>
-                    <NativeSelect
-                      id="order-reversal-type"
-                      name="type"
-                      className="w-full"
-                      defaultValue="refund"
-                    >
-                      <NativeSelectOption value="void">
-                        Void: the sale was a mistake
-                      </NativeSelectOption>
-                      <NativeSelectOption value="refund">
-                        Refund: money given back
-                      </NativeSelectOption>
-                    </NativeSelect>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="order-reversal-reason">Reason</Label>
-                    <Textarea
-                      id="order-reversal-reason"
-                      name="reason"
-                      required
-                      minLength={3}
-                      maxLength={300}
-                      rows={2}
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="order-reversal-pin">Your PIN</Label>
-                    <Input
-                      id="order-reversal-pin"
-                      name="pin"
-                      type="password"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      pattern="\d{4,8}"
-                      maxLength={8}
-                      required
-                      className="max-w-40"
-                    />
-                  </div>
-                  <p className="text-muted-foreground">
-                    The tickets become void and go back on sale. Hand back any money yourself. Only
-                    Owners and the event’s Event Managers can do this, with the PIN an Owner set for
-                    them on Team.
-                  </p>
-                </form>
+              {order.refunds.length > 0 ? (
+                <ul className="flex flex-col gap-1 border-t pt-2">
+                  {order.refunds.map((refund) => (
+                    <li key={refund.id}>
+                      Refunded {refund.ticketCount}{' '}
+                      {refund.ticketCount === 1 ? 'ticket' : 'tickets'} ·{' '}
+                      <span className="font-medium tabular-nums">{money(refund.amountMinor)}</span>{' '}
+                      by {PAYMENT_LABEL[refund.method].toLowerCase()},{' '}
+                      {formatDateTime(refund.refundedAt, timezone)} by{' '}
+                      {names[refund.refundedBy] ?? 'a former member'}: “{refund.reason}”
+                    </li>
+                  ))}
+                </ul>
               ) : null}
+              {reversing ? <ReverseForm order={order} run={run} /> : null}
               {error ? <p className="text-destructive">{error}</p> : null}
             </div>
             <DialogFooter>
@@ -370,7 +337,7 @@ function OrderDialog({
                   </>
                 ) : (
                   <Button variant="outline" onClick={() => setReversing(true)}>
-                    Void or refund
+                    {order.refundedMinor > 0 ? 'Refund more tickets' : 'Void or refund'}
                   </Button>
                 )
               ) : null}
@@ -379,5 +346,137 @@ function OrderDialog({
         ) : null}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Voiding the whole order, or refunding some or all of its tickets (PARTIAL_REFUNDS.md).
+ * A void is only for an order nothing was refunded from. The amount shown is a preview;
+ * the API works out the same figure and records it.
+ */
+function ReverseForm({
+  order,
+  run,
+}: {
+  order: Order;
+  run: (action: () => ReturnType<typeof decideReversal>) => void;
+}) {
+  const canVoid = order.refundedMinor === 0;
+  const valid = order.tickets.filter((ticket) => ticket.status === 'valid');
+  const [type, setType] = useState<'void' | 'refund'>('refund');
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(valid.map((t) => t.code)));
+  const names = new Map(order.lines.map((line) => [line.ticketTypeId, line.name]));
+  const preview = previewRefund(
+    {
+      lines: order.lines,
+      tickets: order.tickets,
+      subtotalMinor: order.subtotalMinor,
+      discountMinor: order.discount?.amountMinor ?? 0,
+      taxMinor: order.tax.amountMinor,
+      pricesIncludeTax: order.tax.pricesIncludeTax,
+      totalMinor: order.totalMinor,
+      refundedMinor: order.refundedMinor,
+    },
+    [...picked],
+  );
+  const money = (minor: number) => formatMoney(minor, order.currency);
+  const toggle = (code: string, on: boolean) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (on) next.add(code);
+      else next.delete(code);
+      return next;
+    });
+
+  return (
+    <form
+      id="reverse-form"
+      className="flex flex-col gap-3 border-t pt-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (type === 'refund' && picked.size === 0) return;
+        const form = new FormData(event.currentTarget);
+        const reason = String(form.get('reason') ?? '').trim();
+        const pin = String(form.get('pin') ?? '');
+        run(() =>
+          type === 'void'
+            ? reverseOrder(order.eventId, order.id, 'void', reason, pin)
+            : refundTickets(order.eventId, order.id, [...picked], reason, pin),
+        );
+      }}
+    >
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="order-reversal-type">Type</Label>
+        <NativeSelect
+          id="order-reversal-type"
+          className="w-full"
+          value={type}
+          onChange={(event) => setType(event.target.value === 'void' ? 'void' : 'refund')}
+        >
+          {canVoid ? (
+            <NativeSelectOption value="void">Void: the sale was a mistake</NativeSelectOption>
+          ) : null}
+          <NativeSelectOption value="refund">Refund: money given back</NativeSelectOption>
+        </NativeSelect>
+      </div>
+      {type === 'refund' ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1.5 text-sm font-medium">Tickets to refund</legend>
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            {valid.map((ticket) => (
+              <label key={ticket.code} className="flex items-center gap-2">
+                <Checkbox
+                  checked={picked.has(ticket.code)}
+                  onCheckedChange={(on) => toggle(ticket.code, on === true)}
+                />
+                <span className="font-mono text-xs">{ticket.code}</span>
+                <span className="text-muted-foreground">
+                  {names.get(ticket.ticketTypeId) ?? 'Ticket'}
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="rounded-md bg-muted px-3 py-2">
+            {preview.ticketCount === 0
+              ? 'Pick at least one ticket.'
+              : `Refund ${money(preview.amountMinor)} for ${preview.ticketCount} ${preview.ticketCount === 1 ? 'ticket' : 'tickets'} by ${PAYMENT_LABEL[order.payment.method].toLowerCase()}${preview.final ? '. The whole order becomes refunded.' : '.'}`}
+          </p>
+        </fieldset>
+      ) : (
+        <p className="text-muted-foreground">
+          Voids the whole order: {money(order.totalMinor)}, all {order.tickets.length} tickets.
+        </p>
+      )}
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="order-reversal-reason">Reason</Label>
+        <Textarea
+          id="order-reversal-reason"
+          name="reason"
+          required
+          minLength={3}
+          maxLength={300}
+          rows={2}
+        />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="order-reversal-pin">Your PIN</Label>
+        <Input
+          id="order-reversal-pin"
+          name="pin"
+          type="password"
+          inputMode="numeric"
+          autoComplete="off"
+          pattern="\d{4,8}"
+          maxLength={8}
+          required
+          className="max-w-40"
+        />
+      </div>
+      <p className="text-muted-foreground">
+        The tickets become void and go back on sale. Hand back the money yourself, the way it was
+        paid. Only Owners and the event’s Event Managers can do this, with the PIN an Owner set for
+        them on Team.
+      </p>
+    </form>
   );
 }

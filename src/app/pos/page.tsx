@@ -1,4 +1,4 @@
-import { UserButton } from '@clerk/nextjs';
+import { UserMenu } from '@/components/clerk-widgets';
 import { DoorOpen } from 'lucide-react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -20,7 +20,7 @@ export default function PosHomePage() {
     <div className="flex min-h-dvh flex-col">
       <header className="flex h-14 shrink-0 items-center justify-between border-b px-4">
         <span className="font-semibold">Raveable POS</span>
-        <UserButton />
+        <UserMenu />
       </header>
       <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-6">
         <h1 className="text-2xl font-semibold tracking-tight">Your POS terminals</h1>

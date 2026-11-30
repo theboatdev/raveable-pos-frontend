@@ -5,9 +5,14 @@ export interface ShiftSummary {
   byTicketType: { ticketTypeId: string; name: string; tickets: number; grossMinor: number }[];
   cash: { orderCount: number; totalMinor: number };
   card: { orderCount: number; totalMinor: number };
+  bankTransfer: { orderCount: number; totalMinor: number };
+  /** Cash paid out of this drawer as expenses (EXPENSES.md). */
+  expenses?: { count: number; amountMinor: number };
   discountMinor: number;
   offlineCount: number;
-  reversed: Partial<Record<'voided' | 'refunded', { orderCount: number; amountMinor: number }>>;
+  reversed: Partial<
+    Record<'voided' | 'refunded' | 'partiallyRefunded', { orderCount: number; amountMinor: number }>
+  >;
   /** Cash sales voided or refunded: that cash is not in the drawer. */
   cashReversedMinor: number;
   pendingReversals: number;
@@ -34,12 +39,17 @@ export interface DrawerShift {
   ticketCount: number;
   cashSalesMinor: number;
   cardSalesMinor: number;
+  transferSalesMinor: number;
+  /** Cash paid out as expenses, already taken off expected cash. */
+  cashExpensesMinor?: number;
+  expenseCount?: number;
   expectedCashMinor: number;
   bandsIssued: number;
   bandsUsed: number;
   expectedBandsLeft: number;
-  /** The gate's bands counted at End shift, when this was the gate's last open drawer. */
+  /** Bands counted at End shift: their total, and per ticket type (BANDS.md). */
   countedBandsLeft: number | null;
+  bandCounts?: BandCount[] | null;
   summary: ShiftSummary;
 }
 
@@ -62,6 +72,7 @@ export interface PosSession {
     timezone: string;
     tax: OrganisationSettings['tax'];
     phoneCountryCode: string;
+    bankAccount: OrganisationSettings['bankAccount'];
   };
   /** Ticket types allocated to this gate. `remaining` is this gate's, within the quota. */
   ticketTypes: {
@@ -124,6 +135,10 @@ export interface CashUpSummary {
   openingCountedMinor: number | null;
   cashSalesMinor: number;
   cardSalesMinor: number;
+  transferSalesMinor: number;
+  /** Cash paid out as expenses, already taken off expected cash. */
+  cashExpensesMinor?: number;
+  expenseCount?: number;
   orderCount: number;
   ticketCount: number;
   summary: ShiftSummary;
@@ -133,6 +148,8 @@ export interface CashUpSummary {
   expectedBandsLeft: number;
   countedBandsLeft: number | null;
   bandsVariance: number | null;
+  /** Per ticket type, once counted: shown on the tray report (BANDS.md). */
+  bandsByType?: { name: string; expectedLeft: number; counted: number; variance: number }[];
 }
 
 /** Body of POST /v1/pos/gates/:gateId/orders. */
@@ -145,7 +162,9 @@ export interface OrderPayload {
   discount: { presetId: string; name: string; type: 'percent' | 'fixed'; value: number } | null;
   tax: { name: string; ratePercent: number; pricesIncludeTax: boolean };
   totalMinor: number;
-  payment: { method: 'cash'; tenderedMinor: number } | { method: 'card'; reference: string };
+  payment:
+    | { method: 'cash'; tenderedMinor: number }
+    | { method: 'card' | 'bank_transfer'; reference: string };
   customer: { phone: string; name: string; email: string; marketingConsent: boolean } | null;
   ticketCodes: string[];
   shiftId: string | null;
@@ -157,15 +176,18 @@ export interface Receipt {
   ref: string;
   soldAt: string;
   currency: string;
-  lines: { name: string; quantity: number; unitPriceMinor: number }[];
+  lines: { name: string; quantity: number; unitPriceMinor: number; ticketTypeId?: string }[];
   subtotalMinor: number;
   discount: { name: string; amountMinor: number } | null;
   tax: { name: string; ratePercent: number; inclusive: boolean; amountMinor: number };
   totalMinor: number;
   payment:
     | { method: 'cash'; tenderedMinor: number; changeMinor: number }
-    | { method: 'card'; reference: string };
-  tickets: { code: string; name: string }[];
+    | { method: 'card' | 'bank_transfer'; reference: string };
+  /** `ticketTypeId` and `status` come with sales the API listed (not offline receipts). */
+  tickets: { code: string; name: string; ticketTypeId?: string; status?: 'valid' | 'void' }[];
+  /** Handed back by partial refunds, when the API listed it (PARTIAL_REFUNDS.md). */
+  refundedMinor?: number;
   /** Saved on the device, not yet confirmed by the API. */
   pendingSync: boolean;
 }
@@ -189,7 +211,13 @@ export type OutboxEntry = {
       /** End shift: the drawer takes no more sales. Says who, as the outbox may sync it after they signed out. */
       kind: 'shift.end';
       shiftId: string;
-      payload: { endedAt: string; endedBy?: string; countedBandsLeft: number | null };
+      payload: {
+        endedAt: string;
+        endedBy?: string;
+        /** Bands left per ticket type (BANDS.md); `countedBandsLeft` is their total. */
+        countedBands?: BandCount[];
+        countedBandsLeft: number | null;
+      };
     }
   | {
       /** The tray counted at the till (after End shift). */
@@ -249,12 +277,28 @@ export interface PosApiOrder {
   currency: string;
   payment:
     | { method: 'cash'; tenderedMinor: number; changeMinor: number }
-    | { method: 'card'; reference: string | null };
+    | { method: 'card' | 'bank_transfer'; reference: string | null };
   reversal: {
     type: 'void' | 'refund';
     status: 'pending' | 'approved' | 'rejected';
     reason: string;
   } | null;
   customer: { name: string | null; phone: string | null } | null;
-  tickets: { code: string; ticketTypeId: string }[];
+  tickets: { code: string; ticketTypeId: string; status: 'valid' | 'void' }[];
+  refundedMinor?: number;
+  refundedTickets?: number;
+}
+
+/** GET /v1/pos/gates/:gateId/expenses: the gate's expenses and who can approve one. */
+export interface PosExpenses {
+  expenses: import('@/lib/api/types').Expense[];
+  people: Record<string, string>;
+  /** Owners and the event's Event Managers who have a PIN. */
+  approvers: { userId: string; name: string }[];
+}
+
+/** Wristbands left of one ticket type, counted at End shift (BANDS.md). */
+export interface BandCount {
+  ticketTypeId: string;
+  counted: number;
 }

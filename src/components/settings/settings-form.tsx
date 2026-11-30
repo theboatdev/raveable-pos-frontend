@@ -165,6 +165,66 @@ export function SettingsForm({
 
         <Card>
           <CardHeader>
+            <CardTitle>Bank transfers</CardTitle>
+            <CardDescription>
+              Shown on the POS when a customer pays by bank transfer, so they know where to send it.
+              Leave all fields empty to hide them.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              label="Bank"
+              htmlFor="bankName"
+              error={errors['settings.bankAccount.bankName']}
+            >
+              <Input
+                id="bankName"
+                name="bankName"
+                maxLength={80}
+                defaultValue={settings.bankAccount?.bankName ?? ''}
+              />
+            </FormField>
+            <FormField
+              label="Branch (optional)"
+              htmlFor="bankBranch"
+              error={errors['settings.bankAccount.branch']}
+            >
+              <Input
+                id="bankBranch"
+                name="bankBranch"
+                maxLength={80}
+                defaultValue={settings.bankAccount?.branch ?? ''}
+              />
+            </FormField>
+            <FormField
+              label="Account name"
+              htmlFor="bankAccountName"
+              error={errors['settings.bankAccount.accountName']}
+            >
+              <Input
+                id="bankAccountName"
+                name="bankAccountName"
+                maxLength={120}
+                defaultValue={settings.bankAccount?.accountName ?? ''}
+              />
+            </FormField>
+            <FormField
+              label="Account number"
+              htmlFor="bankAccountNumber"
+              error={errors['settings.bankAccount.accountNumber']}
+            >
+              <Input
+                id="bankAccountNumber"
+                name="bankAccountNumber"
+                maxLength={40}
+                defaultValue={settings.bankAccount?.accountNumber ?? ''}
+              />
+            </FormField>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
             <CardTitle>Access</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">

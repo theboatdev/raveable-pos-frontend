@@ -1,6 +1,6 @@
 'use client';
 
-import { UserButton } from '@clerk/nextjs';
+import { UserMenu } from '@/components/clerk-widgets';
 import { cn } from 'cn';
 import { ArrowLeftRight } from 'lucide-react';
 import Link from 'next/link';
@@ -20,11 +20,12 @@ import type { MyPos } from '@/lib/pos/types';
 import { usePos } from './pos-provider';
 import { SyncStatus } from './sync-status';
 
-export type PosTab = 'sell' | 'orders' | 'close';
+export type PosTab = 'sell' | 'orders' | 'expenses' | 'close';
 
 const TABS: { id: PosTab; label: string }[] = [
   { id: 'sell', label: 'Sell' },
   { id: 'orders', label: 'Orders' },
+  { id: 'expenses', label: 'Expenses' },
   { id: 'close', label: 'End shift' },
 ];
 
@@ -33,7 +34,7 @@ const time = (iso: string, timeZone: string) =>
 
 /**
  * The till's top bar: the event, who is selling at which gate and since when, the
- * Sell / Orders / End shift tabs, and whether the till is online and synced.
+ * Sell / Orders / Expenses / End shift tabs, and whether the till is online and synced.
  */
 export function PosHeader({
   tab,
@@ -102,7 +103,7 @@ export function PosHeader({
 
       <div className="flex items-center justify-end gap-3">
         <SyncStatus />
-        <UserButton />
+        <UserMenu />
       </div>
     </header>
   );

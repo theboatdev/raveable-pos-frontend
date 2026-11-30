@@ -93,7 +93,7 @@ export function ShiftsTable({
           <TableHead className="text-right">Expected</TableHead>
           <TableHead className="text-right">Counted</TableHead>
           <TableHead className="text-right">Variance</TableHead>
-          <TableHead className="text-right">Gate bands</TableHead>
+          <TableHead className="text-right">Bands left</TableHead>
           <TableHead>Status</TableHead>
           {canReview ? <TableHead /> : null}
         </TableRow>
@@ -127,6 +127,8 @@ export function ShiftsTable({
               {uncounted(shift) ? '—' : money(shift.cashSalesMinor)}
               <span className="block text-xs text-muted-foreground">
                 card {money(shift.cardSalesMinor)}
+                {shift.transferSalesMinor ? ` · transfer ${money(shift.transferSalesMinor)}` : ''}
+                {shift.cashExpensesMinor ? ` · paid out ${money(shift.cashExpensesMinor)}` : ''}
               </span>
             </TableCell>
             <TableCell className="text-right tabular-nums">
@@ -159,6 +161,17 @@ export function ShiftsTable({
                     >
                       {shift.bandsVariance > 0 ? '+' : ''}
                       {shift.bandsVariance}
+                    </span>
+                  ) : null}
+                  {shift.bands?.some((b) => b.counted !== null) ? (
+                    <span className="block text-xs text-muted-foreground">
+                      {shift.bands
+                        .filter((b) => b.counted !== null)
+                        .map(
+                          (b) =>
+                            `${b.name} ${b.counted}/${Math.max(0, b.expectedLeft)}${b.variance ? ` (${b.variance > 0 ? '+' : ''}${b.variance})` : ''}`,
+                        )
+                        .join(' · ')}
                     </span>
                   ) : null}
                 </>
@@ -336,8 +349,12 @@ function ReviewForm({
         </dd>
         <dt className="text-muted-foreground">Cash sales</dt>
         <dd className="text-right tabular-nums">{money(shift.cashSalesMinor)}</dd>
+        <dt className="text-muted-foreground">Cash paid out (expenses)</dt>
+        <dd className="text-right tabular-nums">−{money(shift.cashExpensesMinor ?? 0)}</dd>
         <dt className="text-muted-foreground">Card (not in the tray)</dt>
         <dd className="text-right tabular-nums">{money(shift.cardSalesMinor)}</dd>
+        <dt className="text-muted-foreground">Bank transfer (not in the tray)</dt>
+        <dd className="text-right tabular-nums">{money(shift.transferSalesMinor)}</dd>
       </dl>
       {shift.openingVarianceMinor ? (
         <p className="text-sm">

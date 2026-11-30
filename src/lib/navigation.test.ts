@@ -32,6 +32,7 @@ describe('eventNav', () => {
       '/events/evt_42/gates',
       '/events/evt_42/orders',
       '/events/evt_42/shifts',
+      '/events/evt_42/expenses',
       '/events/evt_42/attendees',
       '/events/evt_42/settings',
     ]);

@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { formatDateTime, formatMoney } from '@/lib/format';
+import { PAYMENT_LABEL, formatDateTime, formatMoney } from '@/lib/format';
 import type { Receipt } from '@/lib/pos/types';
 
 export function ReceiptView({ receipt, timezone }: { receipt: Receipt; timezone: string }) {
@@ -65,7 +65,7 @@ export function ReceiptView({ receipt, timezone }: { receipt: Receipt; timezone:
           </>
         ) : (
           <div className="flex justify-between">
-            <dt>Card</dt>
+            <dt>{PAYMENT_LABEL[receipt.payment.method]}</dt>
             <dd>{receipt.payment.reference || '—'}</dd>
           </div>
         )}

@@ -126,10 +126,17 @@ async function CustomerPage({ params }: { params: Promise<{ customerId: string }
                       <TableCell className="text-right tabular-nums">{order.tickets}</TableCell>
                       <TableCell className="text-right tabular-nums">
                         {formatMoney(order.totalMinor, order.currency)}
+                        {order.status === 'completed' && order.refundedMinor ? (
+                          <span className="block text-xs text-muted-foreground">
+                            {formatMoney(order.refundedMinor, order.currency)} refunded
+                          </span>
+                        ) : null}
                       </TableCell>
                       <TableCell>
                         <Badge variant={order.status === 'completed' ? 'outline' : 'secondary'}>
-                          {STATUS[order.status]}
+                          {order.status === 'completed' && order.refundedMinor
+                            ? 'Partly refunded'
+                            : STATUS[order.status]}
                         </Badge>
                       </TableCell>
                     </TableRow>

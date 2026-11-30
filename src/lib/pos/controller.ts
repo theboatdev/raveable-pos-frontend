@@ -8,13 +8,20 @@ import type {
   OrderPayload,
   OutboxEntry,
   PosApiOrder,
+  BandCount,
   PosCustomer,
+  PosExpenses,
   PosSale,
   PosSession,
   Receipt,
   RecentSale,
 } from './types';
 import { isSale } from './types';
+import type { Expense, ExpenseCategory } from '@/lib/api/types';
+
+export type ExpenseResult =
+  | { ok: true; expense: Expense }
+  | { ok: false; code: string; message: string; attemptsLeft?: number };
 
 /**
  * The gate POS engine: the cached session, the gate's cash drawer, selling online or
@@ -80,7 +87,9 @@ export interface CartLine {
 export interface SaleDraft {
   lines: CartLine[];
   discountId: string | null;
-  payment: { method: 'cash'; tenderedMinor: number } | { method: 'card'; reference: string };
+  payment:
+    | { method: 'cash'; tenderedMinor: number }
+    | { method: 'card' | 'bank_transfer'; reference: string };
   customer: { phone: string; name: string; email: string; marketingConsent: boolean } | null;
 }
 
@@ -163,6 +172,7 @@ const withTimeout = <T>(promise: Promise<T>, ms: number) =>
 export function withPending(shift: DrawerShift, outbox: OutboxEntry[]): DrawerShift {
   let cash = 0;
   let card = 0;
+  let transfer = 0;
   let orders = 0;
   let tickets = 0;
   for (const entry of outbox) {
@@ -170,8 +180,10 @@ export function withPending(shift: DrawerShift, outbox: OutboxEntry[]): DrawerSh
     if (entry.payload.shiftId !== shift.id) continue;
     orders += 1;
     tickets += entry.payload.lines.reduce((sum, line) => sum + line.quantity, 0);
-    if (entry.payload.payment.method === 'cash') cash += entry.payload.totalMinor;
-    else card += entry.payload.totalMinor;
+    const { method } = entry.payload.payment;
+    if (method === 'cash') cash += entry.payload.totalMinor;
+    else if (method === 'card') card += entry.payload.totalMinor;
+    else transfer += entry.payload.totalMinor;
   }
   return {
     ...shift,
@@ -179,6 +191,7 @@ export function withPending(shift: DrawerShift, outbox: OutboxEntry[]): DrawerSh
     ticketCount: shift.ticketCount + tickets,
     cashSalesMinor: shift.cashSalesMinor + cash,
     cardSalesMinor: shift.cardSalesMinor + card,
+    transferSalesMinor: (shift.transferSalesMinor ?? 0) + transfer,
     expectedCashMinor: shift.expectedCashMinor + cash,
     bandsUsed: shift.bandsUsed + tickets,
     expectedBandsLeft: shift.expectedBandsLeft - tickets,
@@ -203,10 +216,11 @@ export function saleFromOrder(order: PosApiOrder): PosSale {
       ref: order.ref,
       soldAt: order.soldAt,
       currency: order.currency,
-      lines: order.lines.map(({ name, quantity, unitPriceMinor }) => ({
+      lines: order.lines.map(({ name, quantity, unitPriceMinor, ticketTypeId }) => ({
         name,
         quantity,
         unitPriceMinor,
+        ticketTypeId,
       })),
       subtotalMinor: order.subtotalMinor,
       discount: order.discount
@@ -222,11 +236,14 @@ export function saleFromOrder(order: PosApiOrder): PosSale {
       payment:
         order.payment.method === 'cash'
           ? order.payment
-          : { method: 'card', reference: order.payment.reference ?? '' },
+          : { method: order.payment.method, reference: order.payment.reference ?? '' },
       tickets: order.tickets.map((ticket) => ({
         code: ticket.code,
         name: names.get(ticket.ticketTypeId) ?? 'Ticket',
+        ticketTypeId: ticket.ticketTypeId,
+        status: ticket.status,
       })),
+      refundedMinor: order.refundedMinor ?? 0,
       pendingSync: false,
     },
   };
@@ -605,7 +622,11 @@ export class PosController {
    * An accepted online sale comes off the cached availability, bands and drawer figures
    * until the next refresh.
    */
-  private takeFromSession(lines: CartLine[], method: 'cash' | 'card', totalMinor: number) {
+  private takeFromSession(
+    lines: CartLine[],
+    method: SaleDraft['payment']['method'],
+    totalMinor: number,
+  ) {
     const session = this.state.session;
     const shift = this.state.shift;
     if (!session) return;
@@ -634,6 +655,8 @@ export class PosController {
         ticketCount: shift.ticketCount + tickets,
         cashSalesMinor: shift.cashSalesMinor + (method === 'cash' ? totalMinor : 0),
         cardSalesMinor: shift.cardSalesMinor + (method === 'card' ? totalMinor : 0),
+        transferSalesMinor:
+          (shift.transferSalesMinor ?? 0) + (method === 'bank_transfer' ? totalMinor : 0),
         expectedCashMinor: shift.expectedCashMinor + (method === 'cash' ? totalMinor : 0),
         bandsUsed: shift.bandsUsed + tickets,
         expectedBandsLeft: shift.expectedBandsLeft - tickets,
@@ -729,9 +752,11 @@ export class PosController {
    * no one else has a drawer open at the gate. The tray is counted next, here or by a
    * manager on Shifts & cash-up.
    */
-  async endShift(countedBandsLeft: number | null) {
+  async endShift(countedBands: BandCount[]) {
     const shift = this.state.shift;
     if (!shift) return;
+    // Bands left per ticket type (BANDS.md); the total goes along for older APIs.
+    const countedBandsLeft = countedBands.reduce((sum, row) => sum + row.counted, 0);
     const endedAt = new Date().toISOString();
     await idb.put('outbox', {
       clientOrderId: `shift-end:${shift.id}`,
@@ -740,11 +765,11 @@ export class PosController {
       gateId: this.gateId,
       eventId: this.state.session?.event.id ?? '',
       createdAt: endedAt,
-      payload: { endedAt, endedBy: this.cashier()?.userId, countedBandsLeft },
+      payload: { endedAt, endedBy: this.cashier()?.userId, countedBands, countedBandsLeft },
       error: null,
     } satisfies OutboxEntry);
     await this.saveShift(null);
-    await this.saveEnded({ ...shift, endedAt, countedBandsLeft });
+    await this.saveEnded({ ...shift, endedAt, countedBandsLeft, bandCounts: countedBands });
     await this.reloadLocal();
     void this.sync();
   }
@@ -778,6 +803,9 @@ export class PosController {
       openingCountedMinor: shift.openingCountedMinor,
       cashSalesMinor: shift.cashSalesMinor,
       cardSalesMinor: shift.cardSalesMinor,
+      transferSalesMinor: shift.transferSalesMinor ?? 0,
+      cashExpensesMinor: shift.cashExpensesMinor ?? 0,
+      expenseCount: shift.expenseCount ?? 0,
       orderCount: shift.orderCount,
       ticketCount: shift.ticketCount,
       summary: shift.summary,
@@ -787,7 +815,38 @@ export class PosController {
       expectedBandsLeft: shift.expectedBandsLeft,
       countedBandsLeft: bands,
       bandsVariance: bands === null ? null : bands - shift.expectedBandsLeft,
+      bandsByType: this.bandsByType(shift.bandCounts ?? []),
     };
+  }
+
+  /**
+   * Each ticket type's band count against what the gate should have left of it: one band
+   * per ticket allocated, less those sold (BANDS.md). The till's figures, from its cached
+   * session; the API works out the official ones.
+   */
+  private bandsByType(counts: BandCount[]) {
+    const types = new Map((this.state.session?.ticketTypes ?? []).map((t) => [t.id, t]));
+    // Sales still waiting in the outbox are not in the cached sold counts yet.
+    const waiting = new Map<string, number>();
+    for (const entry of this.state.outbox) {
+      if (!isSale(entry) || entry.error) continue;
+      for (const line of entry.payload.lines) {
+        waiting.set(line.ticketTypeId, (waiting.get(line.ticketTypeId) ?? 0) + line.quantity);
+      }
+    }
+    return counts.flatMap((row) => {
+      const type = types.get(row.ticketTypeId);
+      if (!type) return [];
+      const expectedLeft = type.allocated - type.sold - (waiting.get(type.id) ?? 0);
+      return [
+        {
+          name: type.name,
+          expectedLeft,
+          counted: row.counted,
+          variance: row.counted - expectedLeft,
+        },
+      ];
+    });
   }
 
   /**
@@ -919,6 +978,75 @@ export class PosController {
     }
   }
 
+  // ── Expenses (EXPENSES.md) ────────────────────────────────────────────────
+
+  /**
+   * The gate's expenses (this drawer's, or all), and who can approve one here. Needs a
+   * connection.
+   */
+  async fetchExpenses(
+    scope: 'drawer' | 'all',
+  ): Promise<({ ok: true } & PosExpenses) | { ok: false; message: string }> {
+    const shiftId = this.state.shift?.id ?? this.state.ended?.id;
+    try {
+      const query = scope === 'drawer' && shiftId ? `?shiftId=${shiftId}` : '';
+      const result = await this.call<PosExpenses>('GET', `${this.base}/expenses${query}`);
+      this.set({ people: { ...this.state.people, ...result.people } });
+      return { ok: true, ...result };
+    } catch (error) {
+      if (!(error instanceof PosApiError)) throw error;
+      return {
+        ok: false,
+        message: error.transient ? 'Expenses need a connection.' : error.message,
+      };
+    }
+  }
+
+  /**
+   * Pays cash out of the signed-in person's open drawer, confirmed by a manager's PIN.
+   * Online only; the drawer's expected cash drops at once. `clientExpenseId` makes a
+   * repeated tap save it once.
+   */
+  async recordExpense(input: {
+    clientExpenseId: string;
+    amountMinor: number;
+    category: ExpenseCategory;
+    paidTo: string;
+    note: string;
+    approverId: string;
+    pin: string;
+  }): Promise<ExpenseResult> {
+    return this.expenseCall(`${this.base}/expenses`, input);
+  }
+
+  /** Voids an expense entered by mistake, with a manager's PIN: the drawer expects it again. */
+  async voidExpense(
+    expense: Expense,
+    input: { reason: string; approverId: string; pin: string },
+  ): Promise<ExpenseResult> {
+    return this.expenseCall(`${this.base}/expenses/${encodeURIComponent(expense.id)}/void`, input);
+  }
+
+  private async expenseCall(path: string, body: unknown): Promise<ExpenseResult> {
+    try {
+      const { expense } = await this.call<{ expense: Expense }>('POST', path, body);
+      // The drawer's expected cash changed.
+      await this.refresh();
+      return { ok: true, expense };
+    } catch (error) {
+      if (!(error instanceof PosApiError)) throw error;
+      if (error.transient) {
+        return { ok: false, code: error.code, message: 'Expenses need a connection.' };
+      }
+      return {
+        ok: false,
+        code: error.code,
+        message: error.message,
+        attemptsLeft: error.attemptsLeft,
+      };
+    }
+  }
+
   // ── Customers ─────────────────────────────────────────────────────────────
 
   /**
@@ -993,6 +1121,58 @@ export class PosController {
       if (!(error instanceof PosApiError)) throw error;
       if (error.transient) {
         return { ok: false, code: error.code, message: 'Voids and refunds need a connection.' };
+      }
+      return {
+        ok: false,
+        code: error.code,
+        message: error.message,
+        attemptsLeft: error.attemptsLeft,
+      };
+    }
+  }
+
+  /**
+   * Refunds some of a sale's tickets (PARTIAL_REFUNDS.md): same people and PIN as a void
+   * or refund, applied at once. Needs a connection. Returns what to hand back.
+   */
+  async refundTickets(
+    sale: PosSale,
+    input: { ticketCodes: string[]; reason: string; pin: string },
+  ): Promise<
+    | { ok: true; amountMinor: number; final: boolean }
+    | { ok: false; code: string; message: string; attemptsLeft?: number }
+  > {
+    if (!sale.orderId) {
+      return { ok: false, code: 'NOT_SYNCED', message: 'This sale has not synced yet.' };
+    }
+    try {
+      const { order, refund } = await this.call<{
+        order: PosApiOrder;
+        refund: { amountMinor: number };
+      }>('POST', `${this.base}/orders/${encodeURIComponent(sale.orderId)}/refunds`, input);
+      const local = await idb.get<RecentSale>('recent', sale.clientOrderId);
+      if (local) {
+        const updated = saleFromOrder(order);
+        await idb.put('recent', {
+          ...local,
+          status: order.status,
+          reversal: order.reversal?.status ?? null,
+          reversalType: order.reversal?.type,
+          receipt: {
+            ...local.receipt,
+            tickets: updated.receipt.tickets,
+            refundedMinor: updated.receipt.refundedMinor,
+          },
+        });
+      }
+      await this.reloadLocal();
+      // Stock, bands and the drawer's expected cash change at once.
+      await this.refresh();
+      return { ok: true, amountMinor: refund.amountMinor, final: order.status === 'refunded' };
+    } catch (error) {
+      if (!(error instanceof PosApiError)) throw error;
+      if (error.transient) {
+        return { ok: false, code: error.code, message: 'Refunds need a connection.' };
       }
       return {
         ok: false,

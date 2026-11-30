@@ -6,7 +6,14 @@
 
 export type OrgNavKey = 'dashboard' | 'events' | 'customers' | 'reports' | 'team' | 'settings';
 export type EventNavKey =
-  'overview' | 'ticket-types' | 'gates' | 'orders' | 'shifts' | 'attendees' | 'settings';
+  | 'overview'
+  | 'ticket-types'
+  | 'gates'
+  | 'orders'
+  | 'shifts'
+  | 'expenses'
+  | 'attendees'
+  | 'settings';
 
 export interface NavItem<K extends string = string> {
   key: K;
@@ -29,6 +36,7 @@ const EVENT_SECTIONS: readonly { key: EventNavKey; title: string }[] = [
   { key: 'gates', title: 'Gates & POS' },
   { key: 'orders', title: 'Orders' },
   { key: 'shifts', title: 'Shifts & cash-up' },
+  { key: 'expenses', title: 'Expenses' },
   { key: 'attendees', title: 'Attendees' },
   { key: 'settings', title: 'Settings' },
 ];

@@ -29,6 +29,15 @@ export interface OrganisationSettings {
   contactEmail: string | null;
   contactPhone: string | null;
   phoneCountryCode: string;
+  /** Where customers send bank transfers; shown on the till. */
+  bankAccount: BankAccount | null;
+}
+
+export interface BankAccount {
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  branch: string;
 }
 
 export interface Organisation {
@@ -175,6 +184,8 @@ export interface Order {
     unitPriceMinor: number;
     quantity: number;
     totalMinor: number;
+    /** Tickets of this line handed back by partial refunds. */
+    refundedQuantity?: number;
   }[];
   subtotalMinor: number;
   discount: { name: string; type: 'percent' | 'fixed'; value: number; amountMinor: number } | null;
@@ -183,7 +194,8 @@ export interface Order {
   currency: string;
   payment:
     | { method: 'cash'; tenderedMinor: number; changeMinor: number }
-    | { method: 'card'; reference: string | null };
+    | { method: 'card'; reference: string | null }
+    | { method: 'bank_transfer'; reference: string | null };
   customer: {
     name: string | null;
     phone: string | null;
@@ -201,6 +213,26 @@ export interface Order {
     decidedAt: string | null;
   } | null;
   tickets: { code: string; ticketTypeId: string; status: 'valid' | 'void' }[];
+  /** Partial refunds, oldest first (PARTIAL_REFUNDS.md). */
+  refunds: OrderRefund[];
+  /** What the refunds handed back, and how many tickets. */
+  refundedMinor: number;
+  refundedTickets: number;
+}
+
+export interface OrderRefund {
+  id: string;
+  ticketCodes: string[];
+  lines: { ticketTypeId: string; name: string; quantity: number; grossMinor: number }[];
+  ticketCount: number;
+  subtotalMinor: number;
+  discountMinor: number;
+  taxMinor: number;
+  amountMinor: number;
+  method: Order['payment']['method'];
+  reason: string;
+  refundedBy: string;
+  refundedAt: string;
 }
 
 export type Segment = 'repeat' | 'one_time' | 'consented' | 'not_consented';
@@ -234,6 +266,8 @@ export interface CustomerPurchase {
   soldAt: string;
   status: OrderStatus;
   totalMinor: number;
+  /** Handed back by partial refunds; `tickets` counts those still valid. */
+  refundedMinor?: number;
   currency: string;
   tickets: number;
 }
@@ -268,6 +302,10 @@ export interface Shift {
   ticketCount: number;
   cashSalesMinor: number;
   cardSalesMinor: number;
+  transferSalesMinor: number;
+  /** Cash paid out of the drawer as expenses; already taken off expected cash. */
+  cashExpensesMinor: number;
+  expenseCount: number;
   expectedCashMinor: number;
   countedCashMinor: number | null;
   varianceMinor: number | null;
@@ -276,6 +314,16 @@ export interface Shift {
   expectedBandsLeft: number;
   countedBandsLeft: number | null;
   bandsVariance: number | null;
+  /** Per ticket type: one band per ticket allocated, less sold, and the End shift count (BANDS.md). */
+  bands?: {
+    ticketTypeId: string;
+    name: string;
+    issued: number;
+    used: number;
+    expectedLeft: number;
+    counted: number | null;
+    variance: number | null;
+  }[];
   closeNote: string | null;
   review: { by: string; at: string; note: string | null } | null;
   eventName?: string;
@@ -303,9 +351,18 @@ export interface EventOverview {
     offlineCount: number;
     oversoldCount: number;
     ticketsSold: number;
-    reversed: Partial<Record<'voided' | 'refunded', { orderCount: number; amountMinor: number }>>;
+    reversed: Partial<
+      Record<
+        'voided' | 'refunded' | 'partiallyRefunded',
+        { orderCount: number; amountMinor: number }
+      >
+    >;
     pendingReversals: number;
+    /** Expenses paid out of drawers, kept apart from revenue, and revenue less them. */
+    expensesMinor: number;
+    netAfterExpensesMinor: number;
   };
+  expenses: ExpenseTotals;
   byTicketType: {
     ticketTypeId: string;
     name: string;
@@ -330,7 +387,11 @@ export interface EventOverview {
     } | null;
   })[];
   byCashier: (SalesFigures & { userId: string })[];
-  byPayment: { method: 'cash' | 'card'; orderCount: number; revenueMinor: number }[];
+  byPayment: {
+    method: 'cash' | 'card' | 'bank_transfer';
+    orderCount: number;
+    revenueMinor: number;
+  }[];
 }
 
 export interface Dashboard {
@@ -363,8 +424,16 @@ export interface SalesRow {
   revenueMinor: number;
   cashMinor: number;
   cardMinor: number;
+  transferMinor: number;
   reversedCount: number;
+  /** Whole orders voided or refunded, plus what partial refunds handed back. */
   reversedMinor: number;
+  /** Orders still completed with some tickets refunded. */
+  partialRefundCount: number;
+  /** Expenses paid that day (beside sales, not in them), and revenue less them. */
+  expenseCount: number;
+  expensesMinor: number;
+  netAfterExpensesMinor: number;
 }
 
 export interface SalesReport {
@@ -386,4 +455,36 @@ export interface AuditEntry {
   actorRole: string;
   details: Record<string, unknown>;
   requestId: string | null;
+}
+
+/** Cash paid out of a drawer at the till (EXPENSES.md in the folder that holds the apps). */
+export type ExpenseCategory =
+  'supplies' | 'transport' | 'staff' | 'food_drink' | 'repairs' | 'other';
+
+export interface Expense {
+  id: string;
+  clientExpenseId: string;
+  eventId: string;
+  gateId: string;
+  gateName: string;
+  /** The drawer the cash came out of. */
+  shiftId: string;
+  amountMinor: number;
+  currency: string;
+  category: ExpenseCategory;
+  paidTo: string;
+  note: string | null;
+  /** Whose drawer paid it, and the manager whose PIN confirmed it. */
+  recordedBy: string;
+  approvedBy: string;
+  spentAt: string;
+  status: 'recorded' | 'voided';
+  void: { by: string; at: string; reason: string } | null;
+}
+
+/** Counted (not voided) expenses, in all and by category. */
+export interface ExpenseTotals {
+  count: number;
+  amountMinor: number;
+  byCategory: { category: ExpenseCategory; count: number; amountMinor: number }[];
 }

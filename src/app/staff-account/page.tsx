@@ -1,4 +1,5 @@
-import { SignOutButton, UserButton } from '@clerk/nextjs';
+import { SignOutButton } from '@clerk/nextjs';
+import { UserMenu } from '@/components/clerk-widgets';
 import { Suspense } from 'react';
 import { Button } from '@/components/ui/button';
 
@@ -29,7 +30,7 @@ export default function StaffAccountPage() {
           <SignOutButton>
             <Button variant="outline">Sign out</Button>
           </SignOutButton>
-          <UserButton />
+          <UserMenu />
         </Suspense>
       </div>
     </main>

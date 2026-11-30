@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { formatMoney } from '@/lib/format';
+import { PAYMENT_LABEL, formatMoney } from '@/lib/format';
 import { isSale, type PosSale } from '@/lib/pos/types';
 import { usePos } from './pos-provider';
 import { ReceiptView } from './receipt-dialog';
@@ -33,6 +33,7 @@ function SaleStatus({ sale }: { sale: PosSale }) {
       </Badge>
     );
   }
+  if (sale.receipt.refundedMinor) return <Badge variant="outline">Partly refunded</Badge>;
   return <Badge variant="secondary">Paid</Badge>;
 }
 
@@ -200,11 +201,12 @@ export function OrdersTab() {
                   {sale.receipt.lines.map((l) => `${l.quantity} × ${l.name}`).join(', ')} ·{' '}
                   <span className="text-muted-foreground">{customerOf(sale)}</span>
                 </span>
-                <span className="text-sm">
-                  {sale.receipt.payment.method === 'cash' ? 'Cash' : 'Card'}
-                </span>
+                <span className="text-sm">{PAYMENT_LABEL[sale.receipt.payment.method]}</span>
                 <span className="text-right font-semibold tabular-nums">
-                  {formatMoney(sale.receipt.totalMinor, sale.receipt.currency)}
+                  {formatMoney(
+                    sale.receipt.totalMinor - (sale.receipt.refundedMinor ?? 0),
+                    sale.receipt.currency,
+                  )}
                 </span>
                 <span>
                   <SaleStatus sale={sale} />

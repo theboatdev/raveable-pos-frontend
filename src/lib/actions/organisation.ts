@@ -11,6 +11,14 @@ export async function updateOrganisation(_prev: ActionState, form: FormData): Pr
   }
   const contactEmail = text(form, 'contactEmail');
   const contactPhone = text(form, 'contactPhone');
+  // All empty removes the account; partly filled is sent so the API names what is missing.
+  const bankAccount = {
+    bankName: text(form, 'bankName'),
+    accountName: text(form, 'bankAccountName'),
+    accountNumber: text(form, 'bankAccountNumber'),
+    branch: text(form, 'bankBranch'),
+  };
+  const hasBankAccount = Object.values(bankAccount).some((value) => value !== '');
 
   return attempt(
     () =>
@@ -30,6 +38,7 @@ export async function updateOrganisation(_prev: ActionState, form: FormData): Pr
             contactEmail: contactEmail || null,
             contactPhone: contactPhone || null,
             phoneCountryCode: text(form, 'phoneCountryCode').replace(/^\+/, ''),
+            bankAccount: hasBankAccount ? bankAccount : null,
           },
         },
       }),

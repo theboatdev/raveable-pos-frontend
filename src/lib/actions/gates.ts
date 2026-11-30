@@ -23,8 +23,8 @@ export async function deleteGate(eventId: string, gateId: string): Promise<Actio
 
 /**
  * Sets up the gate's POS, or changes it (Owners only; the API checks): tickets allocated
- * per type (form fields `alloc:<ticketTypeId>`, in the event's ticket type order), bands,
- * opening cash, and the people attached.
+ * per type (form fields `alloc:<ticketTypeId>`, in the event's ticket type order), opening
+ * cash, and the people attached. Wristbands are one per ticket allocated (BANDS.md).
  */
 export async function setUpGatePos(
   eventId: string,
@@ -47,7 +47,6 @@ export async function setUpGatePos(
         method: 'PUT',
         body: {
           allocations,
-          bandsIssued: integer(form, 'bandsIssued'),
           openingFloatMinor,
           cashierIds: form.getAll('cashierIds').map(String),
         },

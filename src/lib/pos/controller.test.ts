@@ -23,15 +23,17 @@ function drawer(overrides: Partial<Drawer> = {}): Drawer {
     ticketCount: 0,
     cashSalesMinor: 0,
     cardSalesMinor: 0,
+    transferSalesMinor: 0,
     expectedCashMinor: 100000,
-    bandsIssued: 50,
+    bandsIssued: 10,
     bandsUsed: 0,
-    expectedBandsLeft: 50,
+    expectedBandsLeft: 10,
     countedBandsLeft: null,
     summary: {
       byTicketType: [],
       cash: { orderCount: 0, totalMinor: 0 },
       card: { orderCount: 0, totalMinor: 0 },
+      bankTransfer: { orderCount: 0, totalMinor: 0 },
       discountMinor: 0,
       offlineCount: 0,
       reversed: {},
@@ -45,7 +47,7 @@ function drawer(overrides: Partial<Drawer> = {}): Drawer {
 function session(gateId: string, openShift: Drawer | null, remaining = 10): PosSession {
   return {
     gate: { id: gateId, name: 'Main' },
-    pos: { bandsIssued: 50, bandsUsed: 0, bandsLeft: 50, openingFloatMinor: 100000 },
+    pos: { bandsIssued: 10, bandsUsed: 0, bandsLeft: 10, openingFloatMinor: 100000 },
     event: {
       id: 'event_1',
       name: 'Sunset Sessions',
@@ -60,6 +62,7 @@ function session(gateId: string, openShift: Drawer | null, remaining = 10): PosS
       timezone: 'Asia/Colombo',
       tax: { name: 'VAT', ratePercent: 0, pricesIncludeTax: true },
       phoneCountryCode: '94',
+      bankAccount: null,
     },
     ticketTypes: [
       {
@@ -317,8 +320,8 @@ describe('PosController', () => {
     expect(offline.online).toBe(false);
     expect(offline.outbox).toHaveLength(1);
     expect(offline.pendingByType).toEqual({ ga: 3 });
-    expect(controller.bandsLeft()).toBe(47);
-    expect(offline.shift).toMatchObject({ cashSalesMinor: 750000, expectedBandsLeft: 47 });
+    expect(controller.bandsLeft()).toBe(7);
+    expect(offline.shift).toMatchObject({ cashSalesMinor: 750000, expectedBandsLeft: 7 });
 
     api.reachable = true;
     await controller.tick();
@@ -427,7 +430,7 @@ describe('PosController', () => {
 
     await controller.sell(cashSale(2));
     await controller.sell({ ...cashSale(1), payment: { method: 'card', reference: '' } });
-    await controller.endShift(47);
+    await controller.endShift([{ ticketTypeId: 'ga', counted: 7 }]);
     const ended = controller.getSnapshot();
     const summary = await controller.countTray(590000, 'Short 10');
 
@@ -443,9 +446,11 @@ describe('PosController', () => {
       expectedCashMinor: 600000,
       countedCashMinor: 590000,
       varianceMinor: -10000,
-      expectedBandsLeft: 47,
-      countedBandsLeft: 47,
+      expectedBandsLeft: 7,
+      countedBandsLeft: 7,
       bandsVariance: 0,
+      // One band per ticket allocated (BANDS.md): 10 General, 3 sold while offline.
+      bandsByType: [{ name: 'General', expectedLeft: 7, counted: 7, variance: 0 }],
     });
     expect(controller.getSnapshot().ended).toBeNull();
     expect(controller.getSnapshot().outbox).toHaveLength(4);
@@ -461,7 +466,12 @@ describe('PosController', () => {
       `close ${DRAWER_ID}`,
     ]);
     expect(api.endBodies).toEqual([
-      { endedAt: expect.any(String), endedBy: 'user_cashier', countedBandsLeft: 47 },
+      {
+        endedAt: expect.any(String),
+        endedBy: 'user_cashier',
+        countedBands: [{ ticketTypeId: 'ga', counted: 7 }],
+        countedBandsLeft: 7,
+      },
     ]);
     expect(api.closeBodies).toEqual([
       {
@@ -479,7 +489,7 @@ describe('PosController', () => {
   it('keeps an ended drawer to count, and opens no other until it is counted', async () => {
     await tillWithDrawer();
 
-    await controller.endShift(null);
+    await controller.endShift([{ ticketTypeId: 'ga', counted: 10 }]);
     await controller.tick();
     const waiting = controller.getSnapshot().ended;
     const early = await controller.openShift(100000);
@@ -496,7 +506,7 @@ describe('PosController', () => {
     const { api } = await tillWithDrawer();
     api.reachable = false;
     await controller.sell(cashSale(1));
-    await controller.endShift(49);
+    await controller.endShift([{ ticketTypeId: 'ga', counted: 9 }]);
 
     // The first cashier signs out; the next one signs in on the same browser.
     api.reachable = true;
@@ -514,7 +524,12 @@ describe('PosController', () => {
     // What the first cashier did on this till syncs in their name.
     expect(api.calls).toEqual(['open', `order ${DRAWER_ID}`, `end ${DRAWER_ID}`]);
     expect(api.endBodies).toEqual([
-      { endedAt: expect.any(String), endedBy: 'user_cashier', countedBandsLeft: 49 },
+      {
+        endedAt: expect.any(String),
+        endedBy: 'user_cashier',
+        countedBands: [{ ticketTypeId: 'ga', counted: 9 }],
+        countedBandsLeft: 9,
+      },
     ]);
     expect([...api.orders.values()][0]).toMatchObject({ soldBy: 'user_cashier' });
     expect(controller.getSnapshot()).toMatchObject({ shift: null, ended: null, outbox: [] });
@@ -621,7 +636,11 @@ describe('customers and voids at the till', () => {
 
 describe('withPending', () => {
   it('adds the device’s unsynced sales in this drawer, and only those', () => {
-    const entry = (shiftId: string, method: 'cash' | 'card', totalMinor: number) => ({
+    const entry = (
+      shiftId: string,
+      method: 'cash' | 'card' | 'bank_transfer',
+      totalMinor: number,
+    ) => ({
       clientOrderId: crypto.randomUUID(),
       gateId: 'g',
       eventId: 'e',
@@ -638,7 +657,7 @@ describe('withPending', () => {
         payment:
           method === 'cash'
             ? { method: 'cash' as const, tenderedMinor: totalMinor }
-            : { method: 'card' as const, reference: '' },
+            : { method, reference: '' },
         customer: null,
         ticketCodes: [],
         shiftId,
@@ -648,17 +667,19 @@ describe('withPending', () => {
     const result = withPending(drawer(), [
       entry(DRAWER_ID, 'cash', 1000),
       entry(DRAWER_ID, 'card', 500),
+      entry(DRAWER_ID, 'bank_transfer', 300),
       entry('another-drawer', 'cash', 9999),
     ]);
 
     expect(result).toMatchObject({
-      orderCount: 2,
-      ticketCount: 4,
+      orderCount: 3,
+      ticketCount: 6,
       cashSalesMinor: 1000,
       cardSalesMinor: 500,
+      transferSalesMinor: 300,
       expectedCashMinor: 101000,
-      bandsUsed: 4,
-      expectedBandsLeft: 46,
+      bandsUsed: 6,
+      expectedBandsLeft: 4,
     });
   });
 });

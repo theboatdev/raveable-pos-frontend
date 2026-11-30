@@ -273,22 +273,6 @@ function PosForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField
-          label="Bands issued"
-          htmlFor="pos-bands"
-          error={errors.bandsIssued}
-          hint={gate.pos ? `${gate.pos.bandsUsed} used so far` : 'One goes with each ticket'}
-        >
-          <Input
-            id="pos-bands"
-            name="bandsIssued"
-            type="number"
-            min={gate.pos?.bandsUsed ?? 0}
-            step={1}
-            required
-            defaultValue={gate.pos?.bandsIssued ?? 0}
-          />
-        </FormField>
-        <FormField
           label={`Opening cash (${currency})`}
           htmlFor="pos-float"
           error={errors.openingFloatMinor}

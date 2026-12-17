@@ -30,7 +30,7 @@ export function CustomerFilters({
         defaultValue={values.q}
         placeholder="Name, phone or email"
         aria-label="Search"
-        className="w-64"
+        className="w-full sm:w-64"
       />
       <NativeSelect name="segment" defaultValue={values.segment ?? ''} aria-label="Segment">
         <NativeSelectOption value="">All customers</NativeSelectOption>

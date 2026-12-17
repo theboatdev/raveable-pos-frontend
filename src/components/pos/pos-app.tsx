@@ -24,8 +24,8 @@ function Blocked({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-1 items-center justify-center p-4">
-      <Card className="w-full max-w-md">
+    <div className="flex flex-1 justify-center overflow-y-auto p-4">
+      <Card className="my-auto h-fit w-full max-w-md">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <CircleAlert className="size-5" />

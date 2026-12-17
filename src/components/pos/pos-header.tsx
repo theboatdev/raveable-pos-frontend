@@ -62,13 +62,15 @@ export function PosHeader({
     : null;
 
   return (
-    <header className="grid shrink-0 grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 border-b px-4 py-2.5 md:grid-cols-[1fr_auto_1fr] print:hidden">
-      <div className="flex min-w-0 items-center gap-2">
+    <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 border-b px-3 py-2 sm:gap-x-4 sm:px-4 sm:py-2.5 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] print:hidden">
+      <div className="flex min-w-0 items-center gap-2 lg:col-start-1 lg:row-start-1">
         <div className="min-w-0">
-          <p className="truncate text-lg leading-tight font-semibold">
+          <p className="truncate text-base leading-tight font-semibold sm:text-lg">
             {session?.event.name ?? 'Raveable POS'}
           </p>
-          {details ? <p className="truncate text-sm text-muted-foreground">{details}</p> : null}
+          {details ? (
+            <p className="truncate text-xs text-muted-foreground sm:text-sm">{details}</p>
+          ) : null}
         </div>
         <SwitchPos />
       </div>
@@ -77,7 +79,7 @@ export function PosHeader({
         <nav
           aria-label="Till"
           role="tablist"
-          className="col-span-2 row-start-2 flex gap-1 md:col-span-1 md:row-start-1"
+          className="col-span-2 row-start-2 flex gap-1 lg:col-span-1 lg:col-start-2 lg:row-start-1"
         >
           {TABS.map((item) => (
             <button
@@ -87,7 +89,7 @@ export function PosHeader({
               aria-selected={tab === item.id}
               onClick={() => onTab(item.id)}
               className={cn(
-                'h-10 flex-1 rounded-lg px-4 text-sm font-semibold transition-colors md:flex-none md:px-5',
+                'h-10 min-w-0 flex-1 truncate rounded-lg px-1.5 text-sm font-semibold whitespace-nowrap transition-colors sm:px-4 lg:flex-none lg:px-5',
                 tab === item.id
                   ? 'bg-muted text-foreground ring-1 ring-border'
                   : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
@@ -98,10 +100,10 @@ export function PosHeader({
           ))}
         </nav>
       ) : (
-        <span className="hidden md:block" />
+        <span className="hidden lg:col-start-2 lg:row-start-1 lg:block" />
       )}
 
-      <div className="flex items-center justify-end gap-3">
+      <div className="flex items-center justify-end gap-2 sm:gap-3 lg:col-start-3 lg:row-start-1">
         <SyncStatus />
         <UserMenu />
       </div>

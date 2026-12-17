@@ -27,7 +27,7 @@ const isManagerRole = (role: Role) => role === 'owner' || role === 'event_manage
 export function MembersTable({ members, canManage }: { members: Member[]; canManage: boolean }) {
   return (
     <Table>
-      <TableHeader>
+      <TableHeader className="max-md:hidden">
         <TableRow>
           <TableHead>Name</TableHead>
           <TableHead>Email</TableHead>
@@ -59,15 +59,17 @@ function MemberRow({ member, canManage }: { member: Member; canManage: boolean }
   const editable = canManage && !member.isYou;
 
   return (
-    <TableRow>
-      <TableCell className="font-medium">
+    <TableRow className="max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:gap-y-2 max-md:py-3 max-md:[&>td]:p-0 max-md:[&>td]:whitespace-normal">
+      <TableCell className="font-medium max-md:order-1 max-md:min-w-0 max-md:flex-1">
         <span className="flex items-center gap-2">
           {member.name}
           {member.isYou ? <Badge variant="secondary">You</Badge> : null}
         </span>
       </TableCell>
-      <TableCell className="text-muted-foreground">{member.email}</TableCell>
-      <TableCell>
+      <TableCell className="text-muted-foreground max-md:order-3 max-md:-mt-2 max-md:w-full max-md:truncate max-md:text-xs">
+        {member.email}
+      </TableCell>
+      <TableCell className="max-md:order-4">
         {editable ? (
           <div className="flex flex-col gap-1">
             <NativeSelect
@@ -117,7 +119,7 @@ function MemberRow({ member, canManage }: { member: Member; canManage: boolean }
           ROLE_LABELS[member.role]
         )}
       </TableCell>
-      <TableCell>
+      <TableCell className="max-md:order-5">
         {member.posPin === null ? (
           <span className="text-muted-foreground">Not needed</span>
         ) : (
@@ -160,7 +162,7 @@ function MemberRow({ member, canManage }: { member: Member; canManage: boolean }
         )}
       </TableCell>
       {canManage ? (
-        <TableCell>
+        <TableCell className="max-md:order-2">
           {editable ? (
             <ConfirmAction
               trigger={

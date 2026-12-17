@@ -83,7 +83,42 @@ export function OrdersTable({
   }
   return (
     <>
-      <Table>
+      {/* Phones and tablets: one card per order with what matters at a glance; tap for the rest. */}
+      <ul className="flex flex-col gap-2 lg:hidden">
+        {orders.map((order) => (
+          <li key={order.id}>
+            <button
+              type="button"
+              onClick={() => setOpenId(order.id)}
+              className="flex w-full flex-col gap-1.5 rounded-xl border bg-card p-3 text-left transition-colors hover:bg-muted/50"
+            >
+              <span className="flex items-baseline justify-between gap-3">
+                <span className="font-mono text-sm font-medium">#{order.ref}</span>
+                <span className="text-right font-semibold tabular-nums">
+                  {formatMoney(order.totalMinor - order.refundedMinor, order.currency)}
+                </span>
+              </span>
+              <span className="flex flex-wrap justify-between gap-x-3 text-xs text-muted-foreground">
+                <span>{formatDateTime(order.soldAt, timezone)}</span>
+                <span>
+                  {order.tickets.length - order.refundedTickets}{' '}
+                  {order.tickets.length - order.refundedTickets === 1 ? 'ticket' : 'tickets'} ·{' '}
+                  {PAYMENT_LABEL[order.payment.method]}
+                </span>
+              </span>
+              <span className="truncate text-sm">
+                {order.customer?.name ?? order.customer?.phone ?? 'Walk-in'}
+                <span className="text-muted-foreground">
+                  {' '}
+                  · {order.gateName} · {names[order.soldBy] ?? 'Former member'}
+                </span>
+              </span>
+              <OrderBadges order={order} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Table className="hidden lg:table">
         <TableHeader>
           <TableRow>
             <TableHead>Order</TableHead>

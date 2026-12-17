@@ -55,7 +55,9 @@ export function GatesManager({
               <TableHead>Gate</TableHead>
               <TableHead>POS</TableHead>
               <TableHead>Sells here</TableHead>
-              {canEdit ? <TableHead className="w-20" /> : null}
+              {canEdit ? (
+                <TableHead className="sticky right-0 w-20 bg-background shadow-[-8px_0_8px_-8px_rgb(0_0_0/0.15)] md:static md:shadow-none" />
+              ) : null}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -77,7 +79,7 @@ export function GatesManager({
                   )}
                 </TableCell>
                 {canEdit ? (
-                  <TableCell>
+                  <TableCell className="sticky right-0 bg-background shadow-[-8px_0_8px_-8px_rgb(0_0_0/0.15)] md:static md:shadow-none">
                     <div className="flex justify-end gap-1">
                       <RenameGate eventId={eventId} gate={gate} />
                       <ConfirmAction

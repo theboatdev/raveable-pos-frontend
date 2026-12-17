@@ -161,8 +161,8 @@ export function SellScreen() {
     lines.length > 0 && session.event.selling && !offlineBlocked && customer !== 'invalid';
 
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[1fr_22rem] lg:grid-cols-[1fr_26rem]">
-      <section className="flex min-h-0 flex-col gap-5 overflow-y-auto p-4 md:p-6">
+    <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] md:grid-cols-[1fr_22rem] md:grid-rows-1 lg:grid-cols-[1fr_26rem]">
+      <section className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain p-3 sm:p-4 md:gap-5 md:p-6">
         {!session.event.selling ? (
           <Alert>
             <CircleAlert />
@@ -201,14 +201,14 @@ export function SellScreen() {
         ) : null}
 
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="text-2xl font-semibold">Tickets</h2>
+          <h2 className="text-xl font-semibold md:text-2xl">Tickets</h2>
           <p className="text-sm text-muted-foreground">
             {bandsLeft} of {session.pos.bandsIssued} bands left · {soldHere} sold at this gate
             {salesEnd ? ` · on sale until ${timeOf(salesEnd, timezone)}` : ''}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-2 sm:gap-3">
           {types.map((type) => {
             const left = type.available - type.inCart;
             const low = left > 0 && left <= Math.max(5, Math.ceil(type.allocated * 0.1));
@@ -221,23 +221,27 @@ export function SellScreen() {
                 onClick={() => dispatch({ type: 'add', id: type.id, max: type.available })}
                 aria-label={`${type.name}, ${money(type.priceMinor)}${selected ? `, ${type.inCart} in the sale` : ''}`}
                 className={cn(
-                  'flex min-h-36 flex-col items-start justify-between gap-3 rounded-2xl border bg-card p-5 text-left transition-[background-color,border-color,transform] hover:bg-muted/60 active:scale-[0.98] disabled:cursor-not-allowed',
+                  'flex min-h-28 min-w-0 flex-col items-start justify-between gap-2 rounded-2xl border bg-card p-3 text-left transition-[background-color,border-color,transform] hover:bg-muted/60 active:scale-[0.98] disabled:cursor-not-allowed sm:min-h-36 sm:gap-3 sm:p-5',
                   selected && 'border-primary bg-primary/5 ring-1 ring-primary',
                   !type.sellable && 'opacity-60',
                 )}
               >
                 <span className="flex w-full items-start justify-between gap-2">
-                  <span className="text-lg font-semibold">{type.name}</span>
+                  <span className="min-w-0 text-base leading-tight font-semibold break-words sm:text-lg">
+                    {type.name}
+                  </span>
                   {selected ? (
                     <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground tabular-nums">
                       {type.inCart}
                     </span>
                   ) : null}
                 </span>
-                <span className="text-3xl font-bold tabular-nums">{money(type.priceMinor)}</span>
+                <span className="text-xl font-bold tabular-nums sm:text-2xl md:text-xl lg:text-2xl xl:text-3xl">
+                  {money(type.priceMinor)}
+                </span>
                 <span
                   className={cn(
-                    'text-sm',
+                    'text-xs sm:text-sm',
                     type.notYet || type.ended
                       ? 'text-muted-foreground'
                       : type.available === 0
@@ -284,7 +288,7 @@ export function SellScreen() {
                   role="radio"
                   aria-checked={cart.discountId === option.id}
                   variant={cart.discountId === option.id ? 'default' : 'outline'}
-                  className="h-11 rounded-full px-5"
+                  className="h-11 rounded-full px-4 sm:px-5"
                   onClick={() => dispatch({ type: 'discount', id: option.id })}
                 >
                   {option.label}
@@ -302,9 +306,9 @@ export function SellScreen() {
         />
       </section>
 
-      <aside className="flex min-h-0 flex-col border-t md:border-t-0 md:border-l">
-        <div className="flex items-center justify-between px-4 pt-4 pb-2 md:px-6 md:pt-6">
-          <h2 className="text-2xl font-semibold">Current sale</h2>
+      <aside className="flex min-h-0 flex-col border-t bg-background shadow-[0_-4px_12px_-6px_rgb(0_0_0/0.15)] md:border-t-0 md:border-l md:shadow-none">
+        <div className="flex items-center justify-between px-3 pt-2 sm:px-4 md:px-6 md:pt-6 md:pb-2">
+          <h2 className="text-base font-semibold md:text-2xl">Current sale</h2>
           <Button
             variant="ghost"
             disabled={pending || (lines.length === 0 && !cart.customer.typed && !cart.discountId)}
@@ -313,62 +317,66 @@ export function SellScreen() {
             Clear
           </Button>
         </div>
-        <div className="min-h-24 flex-1 overflow-y-auto px-4 md:px-6">
+        <div className="max-h-[22dvh] overflow-y-auto px-3 sm:px-4 md:max-h-none md:min-h-24 md:flex-1 md:px-6">
           {lines.length === 0 ? (
-            <p className="py-2 text-sm text-muted-foreground">Tap a ticket to add it.</p>
+            <p className="py-1 text-sm text-muted-foreground md:py-2">Tap a ticket to add it.</p>
           ) : (
             <ul className="flex flex-col gap-2">
               {lines.map((line) => (
                 <li
                   key={line.type.id}
-                  className="flex items-center gap-3 rounded-xl bg-muted/60 p-3"
+                  className="flex flex-wrap items-center gap-2 rounded-xl bg-muted/60 p-2 sm:gap-x-3 sm:p-3"
                 >
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-24 flex-1 sm:min-w-28">
                     <p className="leading-tight font-semibold">{line.type.name}</p>
                     <p className="text-xs text-muted-foreground">
                       {money(line.unitPriceMinor)} each
                     </p>
                   </div>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="size-10"
-                    aria-label={`One less ${line.type.name}`}
-                    onClick={() => dispatch({ type: 'remove', id: line.type.id })}
-                  >
-                    <Minus />
-                  </Button>
-                  <span className="w-6 text-center text-lg font-semibold tabular-nums">
-                    {line.quantity}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="size-10"
-                    aria-label={`One more ${line.type.name}`}
-                    disabled={line.quantity >= line.type.available}
-                    onClick={() =>
-                      dispatch({ type: 'add', id: line.type.id, max: line.type.available })
-                    }
-                  >
-                    <Plus />
-                  </Button>
-                  <span className="w-24 text-right font-semibold tabular-nums">
-                    {money(line.unitPriceMinor * line.quantity)}
-                  </span>
+                  <div className="ml-auto flex items-center gap-2 sm:gap-3">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="size-10"
+                      aria-label={`One less ${line.type.name}`}
+                      onClick={() => dispatch({ type: 'remove', id: line.type.id })}
+                    >
+                      <Minus />
+                    </Button>
+                    <span className="w-6 text-center text-lg font-semibold tabular-nums">
+                      {line.quantity}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="size-10"
+                      aria-label={`One more ${line.type.name}`}
+                      disabled={line.quantity >= line.type.available}
+                      onClick={() =>
+                        dispatch({ type: 'add', id: line.type.id, max: line.type.available })
+                      }
+                    >
+                      <Plus />
+                    </Button>
+                    <span className="min-w-20 shrink-0 text-right text-sm font-semibold tabular-nums sm:min-w-24 sm:text-base">
+                      {money(line.unitPriceMinor * line.quantity)}
+                    </span>
+                  </div>
                 </li>
               ))}
             </ul>
           )}
         </div>
 
-        <div className="flex flex-col gap-3 border-t p-4 md:p-6">
-          <dl className="flex flex-col gap-1.5 text-sm">
-            <div className="flex justify-between">
+        <div className="flex flex-col gap-2 p-3 sm:p-4 md:gap-3 md:border-t md:p-6">
+          <dl className="flex flex-col gap-1 text-sm md:gap-1.5">
+            <div className="hidden justify-between md:flex">
               <dt className="text-muted-foreground">Subtotal</dt>
               <dd className="tabular-nums">{money(totals.subtotalMinor)}</dd>
             </div>
-            <div className="flex justify-between">
+            <div
+              className={cn('flex justify-between', totals.discountMinor === 0 && 'hidden md:flex')}
+            >
               <dt className="text-muted-foreground">Discount{preset ? ` · ${preset.name}` : ''}</dt>
               <dd className="tabular-nums">
                 {totals.discountMinor > 0 ? '−' : ''}
@@ -383,14 +391,16 @@ export function SellScreen() {
                 <dd className="tabular-nums">{money(totals.taxMinor)}</dd>
               </div>
             ) : null}
-            <div className="mt-2 flex items-baseline justify-between">
-              <dt className="text-lg font-semibold">Total</dt>
-              <dd className="text-3xl font-bold tabular-nums">{money(totals.totalMinor)}</dd>
+            <div className="flex items-baseline justify-between md:mt-2">
+              <dt className="text-base font-semibold md:text-lg">Total</dt>
+              <dd className="text-2xl font-bold tabular-nums md:text-3xl">
+                {money(totals.totalMinor)}
+              </dd>
             </div>
           </dl>
           <Button
             size="lg"
-            className="h-14 text-lg"
+            className="h-12 text-lg md:h-14"
             disabled={pending || !canCharge}
             onClick={() => {
               setError(null);
@@ -399,7 +409,12 @@ export function SellScreen() {
           >
             Charge {money(totals.totalMinor)}
           </Button>
-          <p className="text-center text-xs text-muted-foreground">
+          <p
+            className={cn(
+              'text-center text-xs text-muted-foreground',
+              customer !== 'invalid' && 'hidden md:block',
+            )}
+          >
             {customer === 'invalid'
               ? 'Finish the mobile number, or clear it for a walk-in sale.'
               : 'Exact cash finishes the sale in 2 taps'}

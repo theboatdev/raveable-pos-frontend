@@ -44,8 +44,8 @@ export function OpenShift() {
   const others = session.gateDrawersOpen ?? 0;
 
   return (
-    <div className="flex flex-1 items-center justify-center overflow-y-auto p-4">
-      <Card className="w-full max-w-md">
+    <div className="flex flex-1 justify-center overflow-y-auto p-4">
+      <Card className="my-auto h-fit w-full max-w-md">
         <CardHeader>
           <CardTitle>Open your cash drawer</CardTitle>
           <CardDescription>
@@ -144,8 +144,8 @@ export function EndShift({
   if (state.shift) return <EndShiftForm onCounted={onCounted} />;
   if (state.ended) return <ShiftEnded onCounted={onCounted} />;
   return (
-    <div className="flex flex-1 items-center justify-center p-4">
-      <Card className="w-full max-w-md">
+    <div className="flex flex-1 justify-center overflow-y-auto p-4">
+      <Card className="my-auto h-fit w-full max-w-md">
         <CardHeader>
           <CardTitle>No drawer is open</CardTitle>
           <CardDescription>
@@ -197,8 +197,8 @@ function EndShiftForm({ onCounted }: { onCounted: (report: CashUpSummary) => voi
     });
 
   return (
-    <div className="flex flex-1 items-center justify-center overflow-y-auto p-4">
-      <Card className="w-full max-w-md">
+    <div className="flex flex-1 justify-center overflow-y-auto p-4">
+      <Card className="my-auto h-fit w-full max-w-md">
         <CardHeader>
           <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             Step {step === 'bands' ? 1 : 2} of 2
@@ -389,8 +389,8 @@ export function ShiftEnded({ onCounted }: { onCounted: (report: CashUpSummary) =
 
   if (!counting) {
     return (
-      <div className="flex flex-1 items-center justify-center overflow-y-auto p-4">
-        <Card className="w-full max-w-md">
+      <div className="flex flex-1 justify-center overflow-y-auto p-4">
+        <Card className="my-auto h-fit w-full max-w-md">
           <CardHeader>
             <CardTitle>Your shift has ended</CardTitle>
             <CardDescription>
@@ -419,8 +419,8 @@ export function ShiftEnded({ onCounted }: { onCounted: (report: CashUpSummary) =
   }
 
   return (
-    <div className="flex flex-1 items-center justify-center overflow-y-auto p-4">
-      <Card className="w-full max-w-md">
+    <div className="flex flex-1 justify-center overflow-y-auto p-4">
+      <Card className="my-auto h-fit w-full max-w-md">
         <CardHeader>
           <CardTitle>Count your tray</CardTitle>
           <CardDescription>

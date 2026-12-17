@@ -88,7 +88,7 @@ export function DiscountPresetsEditor({
             <fieldset
               key={row.key}
               disabled={!canEdit || pending}
-              className="grid items-center gap-2 sm:grid-cols-[1fr_9rem_8rem_auto_auto]"
+              className="grid items-center gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_9rem_8rem_auto_auto] sm:rounded-none sm:border-0 sm:p-0"
             >
               <Input
                 aria-label="Preset name"

@@ -196,7 +196,7 @@ async function Overview({ params }: { params: Promise<{ eventId: string }> }) {
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 *:min-w-0 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>By cashier</CardTitle>

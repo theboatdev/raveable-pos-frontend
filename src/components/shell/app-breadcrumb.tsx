@@ -28,22 +28,30 @@ export function AppBreadcrumb({ shell }: { shell: ShellData | null }) {
   });
 
   return (
-    <Breadcrumb>
-      <BreadcrumbList>
+    <Breadcrumb className="min-w-0 flex-1">
+      <BreadcrumbList className="flex-nowrap">
         {crumbs.map((crumb, index) => {
           const isLast = index === crumbs.length - 1;
+          // Phones show the last two crumbs only; the sidebar covers the rest.
+          const mobile = index >= crumbs.length - 2 ? 'min-w-0' : 'hidden md:inline-flex';
           return (
             <Fragment key={`${crumb.label}-${index}`}>
-              <BreadcrumbItem>
+              <BreadcrumbItem className={mobile}>
                 {isLast || !crumb.href ? (
-                  <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+                  <BreadcrumbPage className="truncate">{crumb.label}</BreadcrumbPage>
                 ) : (
                   <BreadcrumbLink asChild>
-                    <Link href={crumb.href}>{crumb.label}</Link>
+                    <Link href={crumb.href} className="truncate">
+                      {crumb.label}
+                    </Link>
                   </BreadcrumbLink>
                 )}
               </BreadcrumbItem>
-              {isLast ? null : <BreadcrumbSeparator />}
+              {isLast ? null : (
+                <BreadcrumbSeparator
+                  className={index >= crumbs.length - 2 ? undefined : 'hidden md:block'}
+                />
+              )}
             </Fragment>
           );
         })}

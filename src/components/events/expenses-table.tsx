@@ -52,7 +52,51 @@ export function ExpensesTable({
   }
   return (
     <>
-      <Table>
+      {/* Phones and tablets: one card per expense, amount and Void in view. */}
+      <ul className="flex flex-col gap-2 lg:hidden">
+        {expenses.map((expense) => {
+          const voided = expense.status === 'voided';
+          return (
+            <li
+              key={expense.id}
+              className={`flex flex-col gap-1 rounded-xl border bg-card p-3 text-sm ${voided ? 'opacity-60' : ''}`}
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 truncate font-medium">{expense.paidTo}</span>
+                <span
+                  className={`shrink-0 tabular-nums ${voided ? 'line-through' : 'font-semibold'}`}
+                >
+                  {formatMoney(expense.amountMinor, expense.currency)}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {formatDateTime(expense.spentAt, timezone)} ·{' '}
+                {EXPENSE_CATEGORY_LABEL[expense.category]}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {expense.gateName} · drawer of {name(expense.recordedBy)} · approved by{' '}
+                {name(expense.approvedBy)}
+              </p>
+              {expense.note ? <p className="text-xs">{expense.note}</p> : null}
+              {expense.void ? (
+                <p className="text-xs text-muted-foreground">
+                  Voided by {name(expense.void.by)}: {expense.void.reason}
+                </p>
+              ) : null}
+              <div className="mt-1">
+                {voided ? (
+                  <Badge variant="outline">Voided</Badge>
+                ) : (
+                  <Button size="sm" variant="outline" onClick={() => setVoiding(expense)}>
+                    Void
+                  </Button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <Table className="hidden lg:table">
         <TableHeader>
           <TableRow>
             <TableHead>Paid</TableHead>

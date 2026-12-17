@@ -2,7 +2,7 @@
 export function CapacityBar({ allocated, capacity }: { allocated: number; capacity: number }) {
   const percent = capacity > 0 ? Math.min(100, Math.round((allocated / capacity) * 100)) : 0;
   return (
-    <div className="flex min-w-64 flex-col gap-1.5">
+    <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto sm:min-w-64">
       <div className="flex justify-between text-sm">
         <span className="text-muted-foreground">Allocated to ticket types</span>
         <span className="tabular-nums">

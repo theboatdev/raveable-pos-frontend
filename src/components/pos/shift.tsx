@@ -2,7 +2,8 @@
 
 import { useClerk } from '@clerk/nextjs';
 import { cn } from 'cn';
-import { LogOut, Printer } from 'lucide-react';
+import { LayoutDashboard, LogOut, Printer } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -311,6 +312,20 @@ function EndShiftForm({ onCounted }: { onCounted: (report: CashUpSummary) => voi
   );
 }
 
+/** Owners also run the organisation: once their shift is over, a way back to it. */
+function BackToDashboard() {
+  const { state } = usePos();
+  if (state.session?.user.role !== 'owner') return null;
+  return (
+    <Button asChild variant="outline" size="lg">
+      <Link href="/dashboard">
+        <LayoutDashboard />
+        Back to the dashboard
+      </Link>
+    </Button>
+  );
+}
+
 /** How long the till waits on Clerk's sign-out before it stops waiting. */
 const SIGN_OUT_TIMEOUT_MS = 10_000;
 
@@ -404,6 +419,7 @@ export function ShiftEnded({ onCounted }: { onCounted: (report: CashUpSummary) =
             <Button size="lg" onClick={() => setCounting(true)}>
               Count my tray here
             </Button>
+            <BackToDashboard />
             <SignOut />
             {unsent > 0 ? (
               <p className="text-sm text-muted-foreground">
@@ -503,6 +519,7 @@ export function TrayReport({ report, onDone }: { report: CashUpSummary; onDone: 
               Print report
             </Button>
             <SignOut variant="default" />
+            <BackToDashboard />
             <Button variant="ghost" size="lg" onClick={onDone}>
               Done
             </Button>

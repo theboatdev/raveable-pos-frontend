@@ -121,7 +121,7 @@ function Payment({
             role="radio"
             aria-checked={method === value}
             variant={method === value ? 'default' : 'outline'}
-            className="h-12 text-base"
+            className="h-12 min-w-0 px-2 text-sm sm:text-base"
             onClick={() => setMethod(value)}
           >
             <Icon />
@@ -147,7 +147,7 @@ function Payment({
                   key={amount}
                   type="button"
                   variant="outline"
-                  className="h-12"
+                  className="h-auto min-h-12 min-w-0 px-1.5 py-1 text-xs whitespace-normal sm:text-sm"
                   aria-pressed={tenderedMinor === amount}
                   onClick={() => setTendered((amount / 10 ** digits).toFixed(digits))}
                 >

@@ -81,127 +81,201 @@ export function ShiftsTable({
     );
   }
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          {showEvent ? <TableHead>Event</TableHead> : null}
-          <TableHead>Gate · cashier</TableHead>
-          <TableHead>Opened</TableHead>
-          <TableHead>Ended</TableHead>
-          <TableHead className="text-right">Opening cash</TableHead>
-          <TableHead className="text-right">Cash sales</TableHead>
-          <TableHead className="text-right">Expected</TableHead>
-          <TableHead className="text-right">Counted</TableHead>
-          <TableHead className="text-right">Variance</TableHead>
-          <TableHead className="text-right">Bands left</TableHead>
-          <TableHead>Status</TableHead>
-          {canReview ? <TableHead /> : null}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
+    <>
+      {/* Phones and tablets: one card per drawer, with the cash-up figures and the manager's action. */}
+      <ul className="flex flex-col gap-2 lg:hidden">
         {shifts.map((shift) => (
-          <TableRow key={shift.id}>
-            {showEvent ? <TableCell>{shift.eventName}</TableCell> : null}
-            <TableCell>
-              <span className="font-medium">{shift.gateName}</span>
-              <span className="block text-sm">{person(shift.openedBy)}</span>
-            </TableCell>
-            <TableCell className="text-sm">{formatDateTime(shift.openedAt, timezone)}</TableCell>
-            <TableCell className="text-sm">
-              {shift.endedAt ? formatDateTime(shift.endedAt, timezone) : '—'}
-              {shift.endedBy && shift.endedBy !== shift.openedBy ? (
-                <span className="block text-xs text-muted-foreground">
-                  by {person(shift.endedBy)}
-                </span>
-              ) : null}
-            </TableCell>
-            <TableCell className="text-right tabular-nums">
-              {money(shift.openingCountedMinor ?? shift.openingFloatMinor)}
-              {shift.openingVarianceMinor ? (
-                <span className="block text-xs">
-                  <Variance minor={shift.openingVarianceMinor} currency={currency} /> on the float
-                </span>
-              ) : null}
-            </TableCell>
-            <TableCell className="text-right tabular-nums">
-              {uncounted(shift) ? '—' : money(shift.cashSalesMinor)}
-              <span className="block text-xs text-muted-foreground">
-                card {money(shift.cardSalesMinor)}
-                {shift.transferSalesMinor ? ` · transfer ${money(shift.transferSalesMinor)}` : ''}
-                {shift.cashExpensesMinor ? ` · paid out ${money(shift.cashExpensesMinor)}` : ''}
-              </span>
-            </TableCell>
-            <TableCell className="text-right tabular-nums">
-              {uncounted(shift) ? (
-                <span className="text-xs text-muted-foreground">After the count</span>
-              ) : (
-                money(shift.expectedCashMinor)
-              )}
-            </TableCell>
-            <TableCell className="text-right tabular-nums">
-              {money(shift.countedCashMinor)}
-              {shift.closedBy && shift.closedBy !== shift.openedBy ? (
-                <span className="block text-xs text-muted-foreground">
-                  by {person(shift.closedBy)}
-                </span>
-              ) : null}
-            </TableCell>
-            <TableCell className="text-right">
-              <Variance minor={shift.varianceMinor} currency={currency} />
-            </TableCell>
-            <TableCell className="text-right text-sm tabular-nums">
-              {shift.countedBandsLeft === null ? (
-                '—'
-              ) : (
-                <>
-                  {shift.countedBandsLeft} / {Math.max(0, shift.expectedBandsLeft)}
-                  {shift.bandsVariance ? (
-                    <span
-                      className={`block text-xs ${shift.bandsVariance < 0 ? 'text-destructive' : 'text-amber-600'}`}
-                    >
-                      {shift.bandsVariance > 0 ? '+' : ''}
-                      {shift.bandsVariance}
-                    </span>
-                  ) : null}
-                  {shift.bands?.some((b) => b.counted !== null) ? (
-                    <span className="block text-xs text-muted-foreground">
-                      {shift.bands
-                        .filter((b) => b.counted !== null)
-                        .map(
-                          (b) =>
-                            `${b.name} ${b.counted}/${Math.max(0, b.expectedLeft)}${b.variance ? ` (${b.variance > 0 ? '+' : ''}${b.variance})` : ''}`,
-                        )
-                        .join(' · ')}
-                    </span>
-                  ) : null}
-                </>
-              )}
-            </TableCell>
-            <TableCell>
-              <Badge variant={needsAction(shift) ? 'default' : 'outline'}>
+          <li key={shift.id} className="flex flex-col gap-2 rounded-xl border bg-card p-3 text-sm">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                {showEvent ? (
+                  <p className="truncate text-xs text-muted-foreground">{shift.eventName}</p>
+                ) : null}
+                <p className="truncate font-medium">
+                  {shift.gateName} · {person(shift.openedBy)}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {formatDateTime(shift.openedAt, timezone)}
+                  {shift.endedAt
+                    ? ` – ${formatDateTime(shift.endedAt, timezone)}`
+                    : ' · still open'}
+                </p>
+              </div>
+              <Badge variant={needsAction(shift) ? 'default' : 'outline'} className="shrink-0">
                 {STATUS[shift.status]}
               </Badge>
-              {shift.review ? (
-                <span className="block text-xs text-muted-foreground">
-                  by {person(shift.review.by)}
-                </span>
-              ) : null}
-            </TableCell>
-            {canReview ? (
+            </div>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
+              <dt className="text-muted-foreground">Opening cash</dt>
+              <dd className="text-right tabular-nums">
+                {money(shift.openingCountedMinor ?? shift.openingFloatMinor)}
+              </dd>
+              <dt className="text-muted-foreground">Cash sales</dt>
+              <dd className="text-right tabular-nums">
+                {uncounted(shift) ? '—' : money(shift.cashSalesMinor)}
+              </dd>
+              <dt className="text-muted-foreground">Expected</dt>
+              <dd className="text-right tabular-nums">
+                {uncounted(shift) ? (
+                  <span className="text-xs text-muted-foreground">After the count</span>
+                ) : (
+                  money(shift.expectedCashMinor)
+                )}
+              </dd>
+              <dt className="text-muted-foreground">Counted</dt>
+              <dd className="text-right tabular-nums">{money(shift.countedCashMinor)}</dd>
+              <dt className="text-muted-foreground">Variance</dt>
+              <dd className="text-right">
+                <Variance minor={shift.varianceMinor} currency={currency} />
+              </dd>
+              <dt className="text-muted-foreground">Bands left</dt>
+              <dd className="text-right tabular-nums">
+                {shift.countedBandsLeft === null
+                  ? '—'
+                  : `${shift.countedBandsLeft} / ${Math.max(0, shift.expectedBandsLeft)}`}
+                {shift.bandsVariance ? (
+                  <span className={shift.bandsVariance < 0 ? 'text-destructive' : 'text-amber-600'}>
+                    {' '}
+                    ({shift.bandsVariance > 0 ? '+' : ''}
+                    {shift.bandsVariance})
+                  </span>
+                ) : null}
+              </dd>
+            </dl>
+            <p className="text-xs text-muted-foreground">
+              Card {money(shift.cardSalesMinor)}
+              {shift.transferSalesMinor ? ` · transfer ${money(shift.transferSalesMinor)}` : ''}
+              {shift.cashExpensesMinor ? ` · paid out ${money(shift.cashExpensesMinor)}` : ''}
+              {shift.review ? ` · reviewed by ${person(shift.review.by)}` : ''}
+            </p>
+            {canReview && shift.status !== 'reviewed' ? (
+              <CashUpButton shift={shift} cashier={person(shift.openedBy)} currency={currency} />
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <Table className="hidden lg:table">
+        <TableHeader>
+          <TableRow>
+            {showEvent ? <TableHead>Event</TableHead> : null}
+            <TableHead>Gate · cashier</TableHead>
+            <TableHead>Opened</TableHead>
+            <TableHead>Ended</TableHead>
+            <TableHead className="text-right">Opening cash</TableHead>
+            <TableHead className="text-right">Cash sales</TableHead>
+            <TableHead className="text-right">Expected</TableHead>
+            <TableHead className="text-right">Counted</TableHead>
+            <TableHead className="text-right">Variance</TableHead>
+            <TableHead className="text-right">Bands left</TableHead>
+            <TableHead>Status</TableHead>
+            {canReview ? <TableHead /> : null}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {shifts.map((shift) => (
+            <TableRow key={shift.id}>
+              {showEvent ? <TableCell>{shift.eventName}</TableCell> : null}
               <TableCell>
-                {shift.status === 'reviewed' ? null : (
-                  <CashUpButton
-                    shift={shift}
-                    cashier={person(shift.openedBy)}
-                    currency={currency}
-                  />
+                <span className="font-medium">{shift.gateName}</span>
+                <span className="block text-sm">{person(shift.openedBy)}</span>
+              </TableCell>
+              <TableCell className="text-sm">{formatDateTime(shift.openedAt, timezone)}</TableCell>
+              <TableCell className="text-sm">
+                {shift.endedAt ? formatDateTime(shift.endedAt, timezone) : '—'}
+                {shift.endedBy && shift.endedBy !== shift.openedBy ? (
+                  <span className="block text-xs text-muted-foreground">
+                    by {person(shift.endedBy)}
+                  </span>
+                ) : null}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {money(shift.openingCountedMinor ?? shift.openingFloatMinor)}
+                {shift.openingVarianceMinor ? (
+                  <span className="block text-xs">
+                    <Variance minor={shift.openingVarianceMinor} currency={currency} /> on the float
+                  </span>
+                ) : null}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {uncounted(shift) ? '—' : money(shift.cashSalesMinor)}
+                <span className="block text-xs text-muted-foreground">
+                  card {money(shift.cardSalesMinor)}
+                  {shift.transferSalesMinor ? ` · transfer ${money(shift.transferSalesMinor)}` : ''}
+                  {shift.cashExpensesMinor ? ` · paid out ${money(shift.cashExpensesMinor)}` : ''}
+                </span>
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {uncounted(shift) ? (
+                  <span className="text-xs text-muted-foreground">After the count</span>
+                ) : (
+                  money(shift.expectedCashMinor)
                 )}
               </TableCell>
-            ) : null}
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+              <TableCell className="text-right tabular-nums">
+                {money(shift.countedCashMinor)}
+                {shift.closedBy && shift.closedBy !== shift.openedBy ? (
+                  <span className="block text-xs text-muted-foreground">
+                    by {person(shift.closedBy)}
+                  </span>
+                ) : null}
+              </TableCell>
+              <TableCell className="text-right">
+                <Variance minor={shift.varianceMinor} currency={currency} />
+              </TableCell>
+              <TableCell className="text-right text-sm tabular-nums">
+                {shift.countedBandsLeft === null ? (
+                  '—'
+                ) : (
+                  <>
+                    {shift.countedBandsLeft} / {Math.max(0, shift.expectedBandsLeft)}
+                    {shift.bandsVariance ? (
+                      <span
+                        className={`block text-xs ${shift.bandsVariance < 0 ? 'text-destructive' : 'text-amber-600'}`}
+                      >
+                        {shift.bandsVariance > 0 ? '+' : ''}
+                        {shift.bandsVariance}
+                      </span>
+                    ) : null}
+                    {shift.bands?.some((b) => b.counted !== null) ? (
+                      <span className="block text-xs text-muted-foreground">
+                        {shift.bands
+                          .filter((b) => b.counted !== null)
+                          .map(
+                            (b) =>
+                              `${b.name} ${b.counted}/${Math.max(0, b.expectedLeft)}${b.variance ? ` (${b.variance > 0 ? '+' : ''}${b.variance})` : ''}`,
+                          )
+                          .join(' · ')}
+                      </span>
+                    ) : null}
+                  </>
+                )}
+              </TableCell>
+              <TableCell>
+                <Badge variant={needsAction(shift) ? 'default' : 'outline'}>
+                  {STATUS[shift.status]}
+                </Badge>
+                {shift.review ? (
+                  <span className="block text-xs text-muted-foreground">
+                    by {person(shift.review.by)}
+                  </span>
+                ) : null}
+              </TableCell>
+              {canReview ? (
+                <TableCell>
+                  {shift.status === 'reviewed' ? null : (
+                    <CashUpButton
+                      shift={shift}
+                      cashier={person(shift.openedBy)}
+                      currency={currency}
+                    />
+                  )}
+                </TableCell>
+              ) : null}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </>
   );
 }
 

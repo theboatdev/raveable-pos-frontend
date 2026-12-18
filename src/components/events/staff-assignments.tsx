@@ -76,7 +76,7 @@ export function StaffAssignments({
       </p>
 
       {canEdit ? (
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Button onClick={save} disabled={pending}>
             Save assignments
           </Button>

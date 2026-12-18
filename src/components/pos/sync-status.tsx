@@ -41,7 +41,7 @@ export function SyncStatus() {
           : 'Tap to sync now.'
       }
       className={cn(
-        'flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold whitespace-nowrap transition-colors hover:bg-muted',
+        'flex h-10 shrink-0 items-center gap-2 rounded-full border px-3 text-xs font-semibold whitespace-nowrap transition-colors hover:bg-muted sm:px-4 sm:text-sm',
         !state.online && 'border-destructive/40 text-destructive',
       )}
     >
@@ -52,7 +52,15 @@ export function SyncStatus() {
           !state.online ? 'bg-destructive' : waiting > 0 ? 'bg-amber-500' : 'bg-emerald-500',
         )}
       />
-      {label}
+      {/* Phones keep the pill short so the event and cashier names have room. */}
+      <span className="sr-only">{label}</span>
+      <span aria-hidden className="sm:hidden">
+        {state.online ? 'Online' : 'Offline'}
+        {waiting > 0 ? ` · ${waiting}` : ''}
+      </span>
+      <span aria-hidden className="max-sm:hidden">
+        {label}
+      </span>
     </button>
   );
 }

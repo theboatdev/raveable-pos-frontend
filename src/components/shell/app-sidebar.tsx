@@ -36,6 +36,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import {
   ORG_NAV,
@@ -161,10 +162,25 @@ function SidebarNavSkeleton() {
  * or when the API is unreachable.
  */
 export function AppSidebar({ shell }: { shell: ShellData | null }) {
+  // Collapsed to icons, the rail is 3rem wide: show only the logo and the avatar.
+  const { state, isMobile } = useSidebar();
+  const collapsed = state === 'collapsed' && !isMobile;
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader>
+      <SidebarHeader className="overflow-hidden">
         <OrgSwitcher
+          key={collapsed ? 'icon' : 'full'}
+          appearance={
+            collapsed
+              ? {
+                  elements: {
+                    organizationSwitcherTrigger: { padding: 6, gap: 0 },
+                    organizationPreviewTextContainer: { display: 'none' },
+                    organizationSwitcherTriggerIcon: { display: 'none' },
+                  },
+                }
+              : undefined
+          }
           hidePersonal
           afterCreateOrganizationUrl="/dashboard"
           afterSelectOrganizationUrl="/dashboard"
@@ -175,8 +191,8 @@ export function AppSidebar({ shell }: { shell: ShellData | null }) {
           <SidebarNav shell={shell} />
         </Suspense>
       </SidebarContent>
-      <SidebarFooter>
-        <UserMenu showName />
+      <SidebarFooter className="overflow-hidden">
+        <UserMenu key={collapsed ? 'icon' : 'full'} showName={!collapsed} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

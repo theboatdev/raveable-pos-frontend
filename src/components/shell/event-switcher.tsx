@@ -33,15 +33,19 @@ export function EventSwitcher({
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton size="lg" tooltip="Switch event">
+            <SidebarMenuButton
+              size="lg"
+              tooltip="Switch event"
+              className="group-data-[collapsible=icon]:p-2!"
+            >
               <CalendarDays />
-              <span className="flex min-w-0 flex-col text-left leading-tight">
+              <span className="flex min-w-0 flex-col text-left leading-tight group-data-[collapsible=icon]:hidden">
                 <span className="text-xs text-muted-foreground">Event</span>
                 <span className="truncate font-medium">
                   {current?.name ?? (events ? 'Unknown event' : 'Loading…')}
                 </span>
               </span>
-              <ChevronsUpDown className="ml-auto" />
+              <ChevronsUpDown className="ml-auto group-data-[collapsible=icon]:hidden" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-72">

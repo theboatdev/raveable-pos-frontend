@@ -56,12 +56,12 @@ export function GatePosList({
   const names = Object.fromEntries(members.map((m) => [m.userId, m.name]));
   if (gates.length === 0) return null;
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-4 *:min-w-0 lg:grid-cols-2">
       {gates.map((gate) => (
         <Card key={gate.id}>
-          <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
-            <div className="flex flex-col gap-1">
-              <CardTitle className="flex items-center gap-2">
+          <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0">
+            <div className="flex min-w-0 flex-col gap-1">
+              <CardTitle className="flex flex-wrap items-center gap-2 break-words">
                 {gate.name}
                 {gate.pos ? null : <Badge variant="secondary">Not set up</Badge>}
               </CardTitle>
@@ -71,7 +71,7 @@ export function GatePosList({
                   : 'Nobody can sell here until an Owner sets up the POS.'}
               </CardDescription>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {gate.pos && gate.cashierIds.includes(me) ? (
                 <Button size="sm" variant="outline" asChild>
                   <Link href={`/pos/${gate.id}`}>

@@ -3,7 +3,9 @@
 import { useActionState, useState } from 'react';
 import { FormField } from '@/components/form-field';
 import { FormStatus } from '@/components/form-status';
+import { CalendarX2 } from 'lucide-react';
 import { SubmitButton } from '@/components/submit-button';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -85,6 +87,8 @@ function TicketTypeForm({
   }, initialActionState);
   const errors = state.fieldErrors ?? {};
   const wall = (iso: string | null) => (iso ? utcToZonedWallTime(iso, timezone) : undefined);
+  const [salesStart, setSalesStart] = useState(wall(ticketType?.salesStartAt ?? null) ?? '');
+  const [salesEnd, setSalesEnd] = useState(wall(ticketType?.salesEndAt ?? null) ?? '');
   const quotaHint = `${(remaining + (ticketType?.quota ?? 0)).toLocaleString()} tickets available within capacity.`;
 
   return (
@@ -128,7 +132,8 @@ function TicketTypeForm({
             id="tt-start"
             name="salesStartAt"
             type="datetime-local"
-            defaultValue={wall(ticketType?.salesStartAt ?? null)}
+            value={salesStart}
+            onChange={(event) => setSalesStart(event.target.value)}
           />
         </FormField>
         <FormField label="Sales end" htmlFor="tt-end" error={errors.salesEndAt} hint="Optional">
@@ -136,9 +141,26 @@ function TicketTypeForm({
             id="tt-end"
             name="salesEndAt"
             type="datetime-local"
-            defaultValue={wall(ticketType?.salesEndAt ?? null)}
+            value={salesEnd}
+            onChange={(event) => setSalesEnd(event.target.value)}
           />
         </FormField>
+        {salesStart || salesEnd ? (
+          <div className="sm:col-span-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
+              onClick={() => {
+                setSalesStart('');
+                setSalesEnd('');
+              }}
+            >
+              <CalendarX2 />
+              Clear sales dates
+            </Button>
+          </div>
+        ) : null}
       </div>
       <p className="text-sm text-muted-foreground">
         Where it sells is set with each gate’s POS on Gates &amp; POS: an Owner allocates its

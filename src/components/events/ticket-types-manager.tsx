@@ -64,7 +64,9 @@ export function TicketTypesManager({
               <TableHead className="text-right">Sold / quota</TableHead>
               <TableHead>Sales window</TableHead>
               <TableHead className="text-right">Allocated to gates</TableHead>
-              {canEdit ? <TableHead className="w-20" /> : null}
+              {canEdit ? (
+                <TableHead className="sticky right-0 w-20 bg-background shadow-[-8px_0_8px_-8px_rgb(0_0_0/0.15)] md:static md:shadow-none" />
+              ) : null}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -96,7 +98,7 @@ export function TicketTypesManager({
                     : `${ticketType.allocated.toLocaleString()} / ${ticketType.quota.toLocaleString()}`}
                 </TableCell>
                 {canEdit ? (
-                  <TableCell>
+                  <TableCell className="sticky right-0 bg-background shadow-[-8px_0_8px_-8px_rgb(0_0_0/0.15)] md:static md:shadow-none">
                     <div className="flex justify-end gap-1">
                       <TicketTypeDialog
                         {...shared}

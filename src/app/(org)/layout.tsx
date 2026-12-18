@@ -16,10 +16,10 @@ export default function OrgLayout({ children }: { children: React.ReactNode }) {
         <SidebarWithData />
       </Suspense>
       <SidebarInset>
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-3 sm:px-4">
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
-          <Suspense fallback={<Skeleton className="h-4 w-48" />}>
+          <Suspense fallback={<Skeleton className="h-4 w-48 max-w-full" />}>
             <BreadcrumbWithData />
           </Suspense>
         </header>
